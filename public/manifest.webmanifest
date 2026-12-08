@@ -1,0 +1,25 @@
+{
+  "name": "Escapeless English — Tiếng Anh từ con số 0",
+  "short_name": "Escapeless",
+  "description": "Lộ trình tự học tiếng Anh song ngữ chuẩn CEFR A0 → C2 kèm giọng đọc AI tự nhiên, ghi âm, sổ từ SRS và thi thử Checkpoint.",
+  "start_url": "/",
+  "scope": "/",
+  "display": "standalone",
+  "background_color": "#F8FAFC",
+  "theme_color": "#10A37F",
+  "orientation": "portrait-primary",
+  "icons": [
+    {
+      "src": "/favicon.png",
+      "sizes": "192x192",
+      "type": "image/png",
+      "purpose": "any"
+    },
+    {
+      "src": "/favicon.png",
+      "sizes": "512x512",
+      "type": "image/png",
+      "purpose": "any maskable"
+    }
+  ]
+}

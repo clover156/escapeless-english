@@ -1,0 +1,6 @@
+{
+  "name": "Escapeless English",
+  "description": "Tiếng Anh từ con số 0 — Lộ trình tự học tiếng Anh song ngữ Anh–Việt mở khóa theo ngày kèm audio luyện nghe, luyện nói, nhập vai và thẻ học.",
+  "requestFramePermissions": ["microphone"],
+  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
+}

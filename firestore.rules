@@ -1,0 +1,394 @@
+rules_version = '2';
+service cloud.firestore {
+  match /databases/{database}/documents {
+    // Global default-deny safety net
+    match /{document=**} {
+      allow read, write: if false;
+    }
+
+    // Global hardened helper primitives
+    function isValidId(id) {
+      return id is string && id.size() >= 1 && id.size() <= 128 && id.matches('^[a-zA-Z0-9_\\-]+$');
+    }
+
+    function isValidLessonId(id) {
+      return id is string && id.size() >= 1 && id.size() <= 40 && id.matches('^[a-zA-Z0-9_\\-]+$');
+    }
+
+    function incoming() {
+      return request.resource.data;
+    }
+
+    function existing() {
+      return resource.data;
+    }
+
+    function isSignedIn() {
+      return request.auth != null;
+    }
+
+    function isVerifiedUser() {
+      return isSignedIn() && request.auth.token.email_verified == true;
+    }
+
+    function isOwner(userId) {
+      return isSignedIn() && request.auth.uid == userId;
+    }
+
+    function isAdmin() {
+      return isVerifiedUser() && (
+        request.auth.token.email == 'hello.escapeless@gmail.com'
+        || request.auth.token.email == 'vothithuthao15677@gmail.com'
+        || exists(/databases/$(database)/documents/admins/$(request.auth.uid))
+      );
+    }
+
+    // Standalone Validation Blueprints (synchronized with firebase-blueprint.json)
+    function isValidUserProfile(data, userId) {
+      return data.keys().hasAll([
+          'userId',
+          'displayName',
+          'preferredVoice',
+          'languageMode',
+          'completedCount',
+          'currentLessonId',
+          'createdAt',
+          'updatedAt'
+        ])
+        && data.keys().hasOnly([
+          'userId',
+          'displayName',
+          'email',
+          'preferredVoice',
+          'languageMode',
+          'completedCount',
+          'currentLessonId',
+          'recommendedWeek',
+          'placementScore',
+          'createdAt',
+          'updatedAt'
+        ])
+        && data.userId is string
+        && isValidId(data.userId)
+        && data.userId == request.auth.uid
+        && data.userId == userId
+        && data.displayName is string
+        && data.displayName.size() >= 1
+        && data.displayName.size() <= 100
+        && (!('email' in data) || (
+          data.email is string
+          && data.email.size() >= 3
+          && data.email.size() <= 254
+          && data.email == request.auth.token.email
+        ))
+        && data.preferredVoice is string
+        && data.preferredVoice.size() <= 20
+        && data.preferredVoice in ['Kore', 'Zephyr', 'Puck', 'Charon']
+        && data.languageMode is string
+        && data.languageMode.size() <= 20
+        && data.languageMode in ['bilingual', 'vi', 'en']
+        && data.completedCount is int
+        && data.completedCount >= 0
+        && data.completedCount <= 4200
+        && data.currentLessonId is string
+        && isValidLessonId(data.currentLessonId)
+        && (!('recommendedWeek' in data) || (
+          data.recommendedWeek is int
+          && data.recommendedWeek >= 1
+          && data.recommendedWeek <= 596
+        ))
+        && (!('placementScore' in data) || (
+          data.placementScore is int
+          && data.placementScore >= 0
+          && data.placementScore <= 12
+        ))
+        && data.createdAt is timestamp
+        && data.updatedAt is timestamp;
+    }
+
+    function isValidLessonProgress(data, userId, lessonId) {
+      return data.keys().hasAll([
+          'userId',
+          'lessonId',
+          'completed',
+          'createdAt',
+          'updatedAt'
+        ])
+        && data.keys().hasOnly([
+          'userId',
+          'lessonId',
+          'completed',
+          'rubricScore',
+          'clinicVerifiedCount',
+          'createdAt',
+          'updatedAt'
+        ])
+        && data.userId is string
+        && isValidId(data.userId)
+        && data.userId == request.auth.uid
+        && data.userId == userId
+        && data.lessonId is string
+        && isValidLessonId(data.lessonId)
+        && data.lessonId == lessonId
+        && data.completed is bool
+        && (!('rubricScore' in data) || (data.rubricScore is int && data.rubricScore >= 0 && data.rubricScore <= 10))
+        && (!('clinicVerifiedCount' in data) || (data.clinicVerifiedCount is int && data.clinicVerifiedCount >= 0 && data.clinicVerifiedCount <= 10))
+        && data.createdAt is timestamp
+        && data.updatedAt is timestamp;
+    }
+
+    // Single per-learner progress summary: every completed lesson ID in one document
+    // (~4,172 IDs max ≈ 50 KB, far below the 1 MiB document limit).
+    function isValidProgressSummary(data, userId) {
+      return data.keys().hasAll(['userId', 'completedIds', 'updatedAt'])
+        && data.keys().hasOnly(['userId', 'completedIds', 'updatedAt'])
+        && data.userId is string
+        && isValidId(data.userId)
+        && data.userId == request.auth.uid
+        && data.userId == userId
+        && data.completedIds is list
+        && data.completedIds.size() <= 4500
+        && data.updatedAt is timestamp
+        && data.updatedAt == request.time;
+    }
+
+    // Single per-learner state: study streak days, saved vocabulary, and earned Checkpoint badges.
+    function isValidLearningState(data, userId) {
+      return data.keys().hasAll(['userId', 'studyDays', 'savedWords', 'badges', 'updatedAt'])
+        && data.keys().hasOnly(['userId', 'studyDays', 'savedWords', 'badges', 'updatedAt'])
+        && data.userId is string
+        && isValidId(data.userId)
+        && data.userId == request.auth.uid
+        && data.userId == userId
+        && data.studyDays is list
+        && data.studyDays.size() <= 1500
+        && data.savedWords is list
+        && data.savedWords.size() <= 1000
+        && data.badges is list
+        && data.badges.size() <= 50
+        && data.updatedAt is timestamp
+        && data.updatedAt == request.time;
+    }
+
+    // Collection: /admins/{adminId} (Server/Console-managed only; client cannot escalate)
+    match /admins/{adminId} {
+      allow get: if isOwner(adminId) && isValidId(adminId);
+      allow list, create, update, delete: if false;
+    }
+
+    // Collection: /users/{userId}
+    match /users/{userId} {
+      allow get: if (isOwner(userId) || isAdmin()) && isValidId(userId);
+      allow list: if isAdmin();
+
+      allow create: if isVerifiedUser()
+        && isOwner(userId)
+        && isValidId(userId)
+        && isValidUserProfile(incoming(), userId)
+        && incoming().createdAt == request.time
+        && incoming().updatedAt == request.time;
+
+      allow update: if (
+        isVerifiedUser()
+        && isOwner(userId)
+        && isValidId(userId)
+        && isValidUserProfile(incoming(), userId)
+        && incoming().userId == existing().userId
+        && incoming().createdAt == existing().createdAt
+        && incoming().updatedAt == request.time
+        && (
+          incoming().diff(existing()).affectedKeys().hasOnly(['displayName', 'email', 'preferredVoice', 'languageMode', 'updatedAt'])
+          ||
+          incoming().diff(existing()).affectedKeys().hasOnly(['displayName', 'preferredVoice', 'languageMode', 'updatedAt'])
+          ||
+          incoming().diff(existing()).affectedKeys().hasOnly(['email', 'displayName', 'updatedAt'])
+          ||
+          incoming().diff(existing()).affectedKeys().hasOnly(['completedCount', 'currentLessonId', 'updatedAt'])
+          ||
+          incoming().diff(existing()).affectedKeys().hasOnly(['recommendedWeek', 'placementScore', 'currentLessonId', 'updatedAt'])
+          ||
+          incoming().diff(existing()).affectedKeys().hasOnly(['displayName', 'email', 'preferredVoice', 'languageMode', 'completedCount', 'currentLessonId', 'recommendedWeek', 'placementScore', 'updatedAt'])
+        )
+      ) || (
+        isAdmin()
+        && isValidId(userId)
+        && incoming().userId == existing().userId
+        && incoming().createdAt == existing().createdAt
+        && incoming().updatedAt == request.time
+        && incoming().diff(existing()).affectedKeys().hasOnly(['recommendedWeek', 'currentLessonId', 'updatedAt'])
+        && incoming().recommendedWeek is int
+        && incoming().recommendedWeek >= 1
+        && incoming().recommendedWeek <= 596
+        && isValidLessonId(incoming().currentLessonId)
+      );
+
+      allow delete: if false;
+
+      // Subcollection: /users/{userId}/lessonProgress/{lessonId}
+      match /lessonProgress/{lessonId} {
+        allow get: if (isOwner(userId) || isAdmin())
+          && isValidId(userId)
+          && isValidLessonId(lessonId)
+          && exists(/databases/$(database)/documents/users/$(userId));
+
+        allow list: if (
+          isOwner(userId)
+          && isValidId(userId)
+          && resource.data.userId == request.auth.uid
+        ) || (
+          isAdmin()
+          && isValidId(userId)
+        );
+
+        allow create: if isVerifiedUser()
+          && isOwner(userId)
+          && isValidId(userId)
+          && isValidLessonId(lessonId)
+          && isValidLessonProgress(incoming(), userId, lessonId)
+          && incoming().createdAt == request.time
+          && incoming().updatedAt == request.time
+          && exists(/databases/$(database)/documents/users/$(userId));
+
+        allow update: if isVerifiedUser()
+          && isOwner(userId)
+          && isValidId(userId)
+          && isValidLessonId(lessonId)
+          && isValidLessonProgress(incoming(), userId, lessonId)
+          && incoming().userId == existing().userId
+          && incoming().lessonId == existing().lessonId
+          && incoming().createdAt == existing().createdAt
+          && incoming().updatedAt == request.time
+          && (
+            incoming().diff(existing()).affectedKeys().hasOnly(['completed', 'updatedAt'])
+            ||
+            incoming().diff(existing()).affectedKeys().hasOnly(['rubricScore', 'updatedAt'])
+            ||
+            incoming().diff(existing()).affectedKeys().hasOnly(['clinicVerifiedCount', 'updatedAt'])
+            ||
+            incoming().diff(existing()).affectedKeys().hasOnly(['completed', 'rubricScore', 'clinicVerifiedCount', 'updatedAt'])
+          )
+          && exists(/databases/$(database)/documents/users/$(userId));
+
+        allow delete: if false;
+      }
+
+      // Subcollection: /users/{userId}/progress/{docId}
+      // - summary: single doc holding all completed lesson IDs (1 read per app load)
+      // - recordings: single doc indexing daily voice recordings (1 read for admin)
+      // - errorBank: single doc holding accumulated teacher/AI feedback (admin-written, owner-read)
+      // - learningState: single doc holding study streak days, saved vocabulary, and earned badges
+      match /progress/{docId} {
+        allow get: if (isOwner(userId) || isAdmin())
+          && isValidId(userId)
+          && (docId == 'summary' || docId == 'recordings' || docId == 'errorBank' || docId == 'learningState');
+
+        allow list: if false;
+
+        // existsAfter() lets the profile and summary be created in one batch.
+        allow create: if (
+          isVerifiedUser()
+          && isOwner(userId)
+          && isValidId(userId)
+          && (
+            (docId == 'summary'
+              && isValidProgressSummary(incoming(), userId)
+              && existsAfter(/databases/$(database)/documents/users/$(userId)))
+            ||
+            (docId == 'recordings'
+              && incoming().keys().hasAll(['userId', 'items', 'updatedAt'])
+              && incoming().keys().hasOnly(['userId', 'items', 'updatedAt'])
+              && incoming().userId == request.auth.uid
+              && incoming().userId == userId
+              && incoming().items is map
+              && incoming().updatedAt == request.time
+              && exists(/databases/$(database)/documents/users/$(userId)))
+            ||
+            (docId == 'learningState'
+              && isValidLearningState(incoming(), userId)
+              && exists(/databases/$(database)/documents/users/$(userId)))
+          )
+        ) || (
+          isAdmin()
+          && isValidId(userId)
+          && docId == 'errorBank'
+          && incoming().keys().hasAll(['userId', 'entries', 'updatedAt'])
+          && incoming().keys().hasOnly(['userId', 'entries', 'updatedAt'])
+          && incoming().userId == userId
+          && incoming().entries is list
+          && incoming().entries.size() <= 500
+          && incoming().updatedAt == request.time
+          && exists(/databases/$(database)/documents/users/$(userId))
+        );
+
+        allow update: if (
+          isVerifiedUser()
+          && isOwner(userId)
+          && isValidId(userId)
+          && (
+            (docId == 'summary'
+              && isValidProgressSummary(incoming(), userId)
+              && incoming().userId == existing().userId)
+            ||
+            (docId == 'recordings'
+              && incoming().keys().hasAll(['userId', 'items', 'updatedAt'])
+              && incoming().keys().hasOnly(['userId', 'items', 'updatedAt'])
+              && incoming().userId == existing().userId
+              && incoming().items is map
+              && incoming().updatedAt == request.time)
+            ||
+            (docId == 'learningState'
+              && isValidLearningState(incoming(), userId)
+              && incoming().userId == existing().userId)
+          )
+        ) || (
+          isAdmin()
+          && isValidId(userId)
+          && docId == 'errorBank'
+          && incoming().keys().hasAll(['userId', 'entries', 'updatedAt'])
+          && incoming().keys().hasOnly(['userId', 'entries', 'updatedAt'])
+          && incoming().userId == existing().userId
+          && incoming().entries is list
+          && incoming().entries.size() <= 500
+          && incoming().updatedAt == request.time
+        );
+
+        allow delete: if false;
+      }
+
+      // Subcollection: /users/{userId}/recordings/{recId}
+      // Stores compact 16kbps Opus voice clips (~20-50 KB) per (lessonId, YYYY-MM-DD)
+      // so Admin can listen from Netlify Free without paid Storage or server disk.
+      match /recordings/{recId} {
+        allow get: if (isOwner(userId) || isAdmin())
+          && isValidId(userId)
+          && isValidId(recId);
+
+        allow list: if false;
+
+        allow create, update: if isVerifiedUser()
+          && isOwner(userId)
+          && isValidId(userId)
+          && isValidId(recId)
+          && incoming().keys().hasAll(['userId', 'lessonId', 'day', 'mimeType', 'audioBase64', 'durationSec', 'updatedAt'])
+          && incoming().keys().hasOnly(['userId', 'lessonId', 'day', 'mimeType', 'audioBase64', 'durationSec', 'updatedAt'])
+          && incoming().userId == request.auth.uid
+          && incoming().userId == userId
+          && isValidLessonId(incoming().lessonId)
+          && incoming().day is string
+          && incoming().day.matches('^\\d{4}-\\d{2}-\\d{2}$')
+          && incoming().mimeType is string
+          && incoming().mimeType.size() <= 60
+          && incoming().audioBase64 is string
+          && incoming().audioBase64.size() >= 1
+          && incoming().audioBase64.size() <= 700000
+          && incoming().durationSec is int
+          && incoming().durationSec >= 1
+          && incoming().durationSec <= 180
+          && incoming().updatedAt == request.time
+          && exists(/databases/$(database)/documents/users/$(userId));
+
+        allow delete: if false;
+      }
+    }
+  }
+}

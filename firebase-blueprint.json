@@ -1,0 +1,186 @@
+{
+  "entities": {
+    "UserProfile": {
+      "title": "UserProfile",
+      "description": "Learner account profile and learning preferences for Escapeless English.",
+      "type": "object",
+      "properties": {
+        "userId": {
+          "type": "string",
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$",
+          "description": "Firebase Auth UID of the learner."
+        },
+        "displayName": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 100,
+          "description": "Learner display name."
+        },
+        "email": {
+          "type": "string",
+          "format": "email",
+          "minLength": 3,
+          "maxLength": 254,
+          "description": "Verified Gmail address of the learner for admin tracking."
+        },
+        "preferredVoice": {
+          "type": "string",
+          "enum": ["Kore", "Zephyr", "Puck", "Charon"],
+          "description": "Selected natural voice preference."
+        },
+        "languageMode": {
+          "type": "string",
+          "enum": ["bilingual", "vi", "en"],
+          "description": "UI language display mode."
+        },
+        "completedCount": {
+          "type": "integer",
+          "description": "Total completed lessons count (0 to 4200)."
+        },
+        "currentLessonId": {
+          "type": "string",
+          "maxLength": 40,
+          "pattern": "^[a-zA-Z0-9_\\-]+$",
+          "description": "Most recently studied or unlocked lesson ID."
+        },
+        "recommendedWeek": {
+          "type": "integer",
+          "description": "Recommended starting week from the free placement test (1 to 596)."
+        },
+        "placementScore": {
+          "type": "integer",
+          "description": "Placement test score out of 8 (0 to 8)."
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Server timestamp when learner profile was created."
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Server timestamp when learner profile was last updated."
+        }
+      },
+      "required": [
+        "userId",
+        "displayName",
+        "preferredVoice",
+        "languageMode",
+        "completedCount",
+        "currentLessonId",
+        "createdAt",
+        "updatedAt"
+      ]
+    },
+    "LessonProgress": {
+      "title": "LessonProgress",
+      "description": "Per-lesson completion status and self-assessment metrics for a learner.",
+      "type": "object",
+      "properties": {
+        "userId": {
+          "type": "string",
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$",
+          "description": "Firebase Auth UID owning this progress record."
+        },
+        "lessonId": {
+          "type": "string",
+          "maxLength": 40,
+          "pattern": "^[a-zA-Z0-9_\\-]+$",
+          "description": "Curriculum lesson ID (e.g. a0-w1-d1)."
+        },
+        "completed": {
+          "type": "boolean",
+          "description": "Whether the learner has completed this day's lesson."
+        },
+        "rubricScore": {
+          "type": "integer",
+          "description": "Optional self-assessment rubric score (0 to 10)."
+        },
+        "clinicVerifiedCount": {
+          "type": "integer",
+          "description": "Optional verified pronunciation checklist items count (0 to 10)."
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Server timestamp when progress record was created."
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Server timestamp when progress record was last updated."
+        }
+      },
+      "required": [
+        "userId",
+        "lessonId",
+        "completed",
+        "createdAt",
+        "updatedAt"
+      ]
+    },
+    "ProgressSummary": {
+      "title": "ProgressSummary",
+      "description": "Single per-learner document holding every completed lesson ID (replaces per-lesson reads; 1 read per app load).",
+      "type": "object",
+      "properties": {
+        "userId": {
+          "type": "string",
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$",
+          "description": "Firebase Auth UID owning this summary."
+        },
+        "completedIds": {
+          "type": "array",
+          "maxItems": 4500,
+          "items": {
+            "type": "string",
+            "maxLength": 40,
+            "pattern": "^[a-zA-Z0-9_\\-]+$"
+          },
+          "description": "All completed curriculum lesson IDs (e.g. a0-w1-d1)."
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Server timestamp when the summary was last updated."
+        }
+      },
+      "required": ["userId", "completedIds", "updatedAt"]
+    },
+    "AdminRecord": {
+      "title": "AdminRecord",
+      "description": "Optional server-managed admin allowlist document keyed by Firebase Auth UID.",
+      "type": "object",
+      "properties": {
+        "email": {
+          "type": "string",
+          "format": "email",
+          "maxLength": 254
+        }
+      },
+      "required": ["email"]
+    }
+  },
+  "firestore": {
+    "/users/{userId}": {
+      "schema": { "$ref": "#/entities/UserProfile" },
+      "description": "Private learner profile document keyed by Firebase Auth UID. Readable by owner and verified admins."
+    },
+    "/users/{userId}/lessonProgress/{lessonId}": {
+      "schema": { "$ref": "#/entities/LessonProgress" },
+      "description": "Legacy subcollection storing per-lesson completion. Read once per learner to migrate into progress/summary; no longer written by the app."
+    },
+    "/users/{userId}/progress/{docId}": {
+      "schema": { "$ref": "#/entities/ProgressSummary" },
+      "description": "Single summary document (docId == 'summary') with all completed lesson IDs. Readable by owner and verified admins."
+    },
+    "/admins/{adminId}": {
+      "schema": { "$ref": "#/entities/AdminRecord" },
+      "description": "Read-only admin registry managed strictly via Firebase Console."
+    }
+  }
+}
