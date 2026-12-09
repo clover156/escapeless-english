@@ -346,9 +346,10 @@ export const LessonView: React.FC<LessonViewProps> = ({
                   type="button"
                   onClick={() => speakText(item.exampleEn, { rate: 1.0, speaker: 'A' })}
                   aria-label={`Hear example: ${item.exampleEn}`}
-                  className="text-xs font-medium text-slate-500 dark:text-slate-400 hover:text-[#0D8A6B] whitespace-nowrap shrink-0"
+                  className="inline-flex items-center gap-1 px-2.5 py-1 text-xs font-semibold text-[#047857] dark:text-emerald-300 bg-[#ECFDF5] dark:bg-emerald-950/60 hover:bg-[#D1FAE5] dark:hover:bg-emerald-900/70 border border-[#A7F3D0] dark:border-emerald-800/80 rounded-lg transition-colors whitespace-nowrap shrink-0"
                 >
-                  {languageMode === 'en' ? 'Play' : 'Nghe'}
+                  <Volume2 className="w-3.5 h-3.5" />
+                  <span>{languageMode === 'en' ? 'Listen' : 'Nghe'}</span>
                 </button>
               </div>
             </div>
@@ -367,7 +368,11 @@ export const LessonView: React.FC<LessonViewProps> = ({
             <div key={idx} className="bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-2xl p-6 space-y-3">
               <div className="flex items-start justify-between gap-4">
                 <div className="space-y-1">
-                  <div className="text-xs font-mono text-slate-500 dark:text-slate-400">{pattern.template}</div>
+                  {pattern.template.trim() !== pattern.exampleEn.trim() && (
+                    <div className="text-xs font-mono text-slate-500 dark:text-slate-400">
+                      {pattern.template}
+                    </div>
+                  )}
                   <p className="text-lg font-bold text-[#18181B] dark:text-white">{pattern.exampleEn}</p>
                   {languageMode !== 'en' && (
                     <p className="text-sm text-slate-600 dark:text-slate-300">{pattern.exampleVi}</p>
@@ -615,29 +620,30 @@ export const LessonView: React.FC<LessonViewProps> = ({
       {/* Previous / Next Day Navigation */}
       <nav
         aria-label="Lesson pagination"
-        className="flex flex-wrap items-center justify-between gap-4 pt-2"
+        className="grid grid-cols-1 sm:grid-cols-2 gap-3 pt-2"
       >
         {prevLesson ? (
           <button
             type="button"
             onClick={() => onSelectLesson(prevLesson.id)}
-            className="inline-flex items-center gap-2 px-4 py-2.5 text-sm font-medium text-slate-700 dark:text-slate-200 bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 hover:border-slate-300 dark:hover:border-slate-700 rounded-xl transition-colors"
+            className="order-2 sm:order-1 group flex items-center gap-3 px-4 py-3 text-left bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 hover:border-slate-300 dark:hover:border-slate-700 rounded-2xl transition-colors"
           >
-            <ArrowLeft className="w-4 h-4" />
-            <span>
-              {prevLesson.weekNumber !== lesson.weekNumber
-                ? languageMode === 'en'
-                  ? `W${prevLesson.weekNumber} · Day ${prevLesson.dayNumber}`
-                  : `Tuần ${prevLesson.weekNumber} · Ngày ${prevLesson.dayNumber}`
-                : languageMode === 'en'
-                  ? `Day ${prevLesson.dayNumber}`
-                  : `Ngày ${prevLesson.dayNumber}`}
-              :{' '}
-              {languageMode === 'en' ? prevLesson.title.en : prevLesson.title.vi}
-            </span>
+            <ArrowLeft className="w-4 h-4 text-slate-400 group-hover:text-slate-700 dark:group-hover:text-slate-200 shrink-0 transition-colors" />
+            <div className="min-w-0">
+              <div className="text-[11px] font-semibold uppercase tracking-wider text-slate-400 dark:text-slate-500">
+                {languageMode === 'en' ? 'Previous Lesson' : 'Bài trước'}
+                {' · '}
+                {languageMode === 'en'
+                  ? `Week ${prevLesson.weekNumber} · Day ${prevLesson.dayNumber}`
+                  : `Tuần ${prevLesson.weekNumber} · Ngày ${prevLesson.dayNumber}`}
+              </div>
+              <div className="text-sm font-medium text-slate-700 dark:text-slate-200 truncate">
+                {languageMode === 'en' ? prevLesson.title.en : prevLesson.title.vi}
+              </div>
+            </div>
           </button>
         ) : (
-          <div />
+          <div className="hidden sm:block order-1" />
         )}
 
         {nextLesson && (
@@ -647,64 +653,72 @@ export const LessonView: React.FC<LessonViewProps> = ({
               if (nextUnlocked) onSelectLesson(nextLesson.id);
             }}
             disabled={!nextUnlocked}
-            className={`inline-flex items-center gap-2 px-4 py-2.5 text-sm font-semibold rounded-xl transition-colors ${
+            className={`order-1 sm:order-2 group flex items-center justify-between gap-3 px-5 py-3.5 text-left rounded-2xl transition-colors ${
               nextUnlocked
-                ? 'text-white bg-[#10A37F] hover:bg-[#0D8A6B]'
+                ? 'text-white bg-[#10A37F] hover:bg-[#0D8A6B] shadow-sm'
                 : 'text-slate-500 dark:text-slate-400 bg-slate-100 dark:bg-slate-800 border border-slate-200 dark:border-slate-700 cursor-not-allowed'
             }`}
           >
             {nextUnlocked ? (
               <>
-                <span>
-                  {nextLesson.weekNumber !== lesson.weekNumber
-                    ? languageMode === 'en'
-                      ? `W${nextLesson.weekNumber} · Day ${nextLesson.dayNumber}`
-                      : `Tuần ${nextLesson.weekNumber} · Ngày ${nextLesson.dayNumber}`
-                    : languageMode === 'en'
-                      ? `Day ${nextLesson.dayNumber}`
-                      : `Ngày ${nextLesson.dayNumber}`}
-                  :{' '}
-                  {languageMode === 'en' ? nextLesson.title.en : nextLesson.title.vi}
-                </span>
-                <ArrowRight className="w-4 h-4" />
+                <div className="min-w-0">
+                  <div className="text-[11px] font-semibold uppercase tracking-wider text-emerald-100">
+                    {languageMode === 'en' ? 'Next Lesson' : 'Bài tiếp theo'}
+                    {' · '}
+                    {languageMode === 'en'
+                      ? `Week ${nextLesson.weekNumber} · Day ${nextLesson.dayNumber}`
+                      : `Tuần ${nextLesson.weekNumber} · Ngày ${nextLesson.dayNumber}`}
+                  </div>
+                  <div className="text-sm font-bold text-white truncate">
+                    {languageMode === 'en' ? nextLesson.title.en : nextLesson.title.vi}
+                  </div>
+                </div>
+                <ArrowRight className="w-4 h-4 text-white shrink-0 transition-transform group-hover:translate-x-0.5" />
               </>
             ) : (
-              <>
-                <Lock className="w-3.5 h-3.5" />
-                <span>
-                  {languageMode === 'en'
-                    ? `Finish Day ${lesson.dayNumber} above to unlock Day ${nextLesson.dayNumber}`
-                    : `Hoàn thành bài Ngày ${lesson.dayNumber} ở trên để mở khóa Ngày ${nextLesson.dayNumber}`}
-                </span>
-              </>
+              <div className="flex items-center gap-2.5">
+                <Lock className="w-4 h-4 shrink-0" />
+                <div className="min-w-0">
+                  <div className="text-[11px] font-semibold uppercase tracking-wider text-slate-400">
+                    {languageMode === 'en'
+                      ? `Locked · Week ${nextLesson.weekNumber} · Day ${nextLesson.dayNumber}`
+                      : `Chưa mở khóa · Tuần ${nextLesson.weekNumber} · Ngày ${nextLesson.dayNumber}`}
+                  </div>
+                  <div className="text-xs font-medium">
+                    {languageMode === 'en'
+                      ? `Finish Day ${lesson.dayNumber} above to unlock`
+                      : `Bấm "Hoàn thành bài hôm nay" ở trên để mở khóa`}
+                  </div>
+                </div>
+              </div>
             )}
           </button>
         )}
       </nav>
 
       {/* Tasteful 1-on-1 Live Coaching Invitation Footer */}
-      <aside className="bg-slate-900 text-white rounded-xl p-6 sm:p-8 flex flex-col sm:flex-row items-start sm:items-center justify-between gap-6">
+      <aside className="bg-slate-900 dark:bg-slate-900 border border-slate-800 text-white rounded-2xl p-6 sm:p-7 flex flex-col sm:flex-row items-start sm:items-center justify-between gap-5">
         <div className="space-y-1.5 max-w-xl">
-          <div className="text-xs text-slate-400">
-            Escapeless · {languageMode === 'en' ? 'Optional 1-on-1 Coaching' : 'Kèm sửa phát âm 1-on-1'}
+          <div className="text-xs font-medium text-emerald-400">
+            {languageMode === 'en' ? 'Flexible 1-on-1 Coaching' : 'Kèm 1-on-1 linh hoạt'}
           </div>
-          <h3 className="text-xl font-editorial font-semibold text-white">
+          <h3 className="text-lg sm:text-xl font-editorial font-semibold text-white">
             {languageMode === 'en'
-              ? 'Want someone to coach your pronunciation & speaking each weekend?'
-              : 'Muốn có người kèm sửa phát âm và tập nói cùng bạn mỗi cuối tuần?'}
+              ? 'Live pronunciation & speaking practice'
+              : 'Sửa phát âm & tập nói trực tiếp cùng Admin'}
           </h3>
           <p className="text-sm text-slate-300 leading-relaxed">
             {languageMode === 'en'
-              ? 'You can study every daily lesson at your own pace. Whenever you want direct feedback on sounds and real conversation, book a friendly 1-on-1 session.'
-              : 'Bạn cứ thoải mái tự học hết các bài hằng ngày. Khi nào muốn được chỉnh trực tiếp khẩu hình, âm cuối và tập hội thoại 1-on-1 cuối tuần, mình luôn sẵn sàng đồng hành.'}
+              ? 'Study daily on the app, and book one 60-minute weekly session to refine pronunciation, ending sounds, and real conversation.'
+              : 'Tự học hằng ngày trên app, đặt lịch 1 buổi 60 phút mỗi tuần để chỉnh khẩu hình, âm cuối và phản xạ hội thoại.'}
           </p>
         </div>
         <button
           type="button"
           onClick={onOpenCoaching}
-          className="px-5 py-2.5 text-sm font-semibold text-slate-900 bg-white hover:bg-slate-100 rounded-lg transition-colors whitespace-nowrap shrink-0"
+          className="px-5 py-2.5 text-sm font-semibold text-slate-900 bg-white hover:bg-slate-100 rounded-xl transition-colors whitespace-nowrap shrink-0"
         >
-          {languageMode === 'en' ? 'Learn about 1-on-1' : 'Tìm hiểu học 1-on-1'}
+          {languageMode === 'en' ? 'Book 1-on-1' : 'Đăng ký kèm 1-on-1'}
         </button>
       </aside>
     </article>

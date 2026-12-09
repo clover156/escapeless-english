@@ -164,7 +164,7 @@ export default function App() {
       if (!saved) return null;
       const parsed = JSON.parse(saved);
       if (typeof parsed?.score === 'number') {
-        return evaluatePlacement(parsed.score);
+        return evaluatePlacement(parsed.score, parsed.recommendedWeek);
       }
       return null;
     } catch {
@@ -402,7 +402,7 @@ export default function App() {
         setLanguageMode(cloud.languageMode);
         setSelectedVoice(cloud.preferredVoice);
         if (typeof cloud.placementScore === 'number') {
-          setPlacementResult(evaluatePlacement(cloud.placementScore));
+          setPlacementResult(evaluatePlacement(cloud.placementScore, cloud.recommendedWeek));
         } else if (!canMergeLocal) {
           setPlacementResult(null);
         }
@@ -535,11 +535,11 @@ export default function App() {
 
     if (startLessonNow) {
       setRoute('lesson');
-      window.scrollTo({ top: 0, behavior: 'smooth' });
+      window.scrollTo({ top: 0, behavior: 'auto' });
     } else {
       setRoute('overview');
       window.setTimeout(() => {
-        document.getElementById('roadmap')?.scrollIntoView({ behavior: 'smooth' });
+        document.getElementById('roadmap')?.scrollIntoView({ behavior: 'auto' });
       }, 80);
     }
   };
@@ -688,13 +688,13 @@ export default function App() {
     } catch {
       // ignore history errors
     }
-    window.scrollTo({ top: 0, behavior: 'smooth' });
+    window.scrollTo({ top: 0, behavior: 'auto' });
   };
 
   const handleGoBack = () => {
     const fallback: AppRoute = previousRoute !== route ? previousRoute : 'overview';
     setRoute(fallback);
-    window.scrollTo({ top: 0, behavior: 'smooth' });
+    window.scrollTo({ top: 0, behavior: 'auto' });
   };
 
   const openLesson = (id: string, options?: { quickMode?: boolean }) => {
@@ -752,7 +752,7 @@ export default function App() {
             type="button"
             onClick={() => {
               setRoute('overview');
-              window.scrollTo({ top: 0, behavior: 'smooth' });
+              window.scrollTo({ top: 0, behavior: 'auto' });
             }}
             aria-label="ESCAPELESS English Home"
             className="flex items-center whitespace-nowrap shrink-0 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#10A37F] rounded"
@@ -769,7 +769,7 @@ export default function App() {
               type="button"
               onClick={() => {
                 setRoute('overview');
-                window.scrollTo({ top: 0, behavior: 'smooth' });
+                window.scrollTo({ top: 0, behavior: 'auto' });
               }}
               className={`inline-flex items-center gap-2 px-3.5 py-2 rounded-full transition-colors whitespace-nowrap shrink-0 ${
                 route === 'overview'
@@ -829,7 +829,7 @@ export default function App() {
                 type="button"
                 onClick={() => {
                   setRoute('admin');
-                  window.scrollTo({ top: 0, behavior: 'smooth' });
+                  window.scrollTo({ top: 0, behavior: 'auto' });
                 }}
                 className={`inline-flex items-center gap-2 px-3.5 py-2 rounded-full transition-colors whitespace-nowrap shrink-0 ${
                   route === 'admin'
@@ -1014,7 +1014,7 @@ export default function App() {
             type="button"
             onClick={() => {
               setRoute('overview');
-              window.scrollTo({ top: 0, behavior: 'smooth' });
+              window.scrollTo({ top: 0, behavior: 'auto' });
             }}
             className={`px-2.5 py-1.5 rounded-full whitespace-nowrap transition-colors ${
               route === 'overview'
@@ -1062,7 +1062,7 @@ export default function App() {
               type="button"
               onClick={() => {
                 setRoute('admin');
-                window.scrollTo({ top: 0, behavior: 'smooth' });
+                window.scrollTo({ top: 0, behavior: 'auto' });
               }}
               className={`px-2.5 py-1.5 rounded-full whitespace-nowrap transition-colors ${
                 route === 'admin'
@@ -1151,7 +1151,7 @@ export default function App() {
               onToggleComplete={toggleComplete}
               onBackToOverview={() => {
                 setRoute('overview');
-                window.scrollTo({ top: 0, behavior: 'smooth' });
+                window.scrollTo({ top: 0, behavior: 'auto' });
               }}
               prevLesson={prevLesson}
               nextLesson={nextLesson}
@@ -1269,6 +1269,9 @@ export default function App() {
             savedWords={savedWords}
             badges={earnedBadges}
             streak={streak}
+            errorBankEntries={errorBankEntries}
+            isSignedIn={Boolean(user)}
+            onSignIn={handleSignIn}
             onReviewWord={handleReviewWord}
             onRemoveWord={handleRemoveWord}
             onOpenLesson={(id) => openLesson(id)}
@@ -1310,7 +1313,7 @@ export default function App() {
               type="button"
               onClick={() => {
                 setRoute('overview');
-                window.scrollTo({ top: 0, behavior: 'smooth' });
+                window.scrollTo({ top: 0, behavior: 'auto' });
               }}
               className="hover:text-slate-900 dark:hover:text-white transition-colors"
             >

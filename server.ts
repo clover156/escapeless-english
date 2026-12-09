@@ -11,6 +11,7 @@ import { GoogleGenAI } from '@google/genai';
 import { initializeApp as initializeAdminApp } from 'firebase-admin/app';
 import { getAuth as getAdminAuth } from 'firebase-admin/auth';
 import { getStorage as getAdminStorage } from 'firebase-admin/storage';
+import { prepareTextForSpeech } from './src/utils/speechText';
 
 const __filename = fileURLToPath(import.meta.url);
 const __dirname = path.dirname(__filename);
@@ -73,7 +74,7 @@ const SAFE_ID_RE = /^[a-zA-Z0-9_-]+$/;
 const SAFE_DAY_FILE_RE = /^\d{4}-\d{2}-\d{2}\.webm$/;
 
 /** Bump when model / voice style prompts change so stale audio is not reused. */
-const CACHE_VERSION = 'v3-edge';
+const CACHE_VERSION = 'v4-edge';
 
 function readFirebaseConfig(): { projectId: string; storageBucket?: string } {
   try {
@@ -464,13 +465,24 @@ function errorStatus(err: unknown): number | undefined {
   return undefined;
 }
 
-function disableBucket(reason: unknown) {
+function isBucketMissingError(err: unknown): boolean {
+  const msg = err instanceof Error ? err.message.toLowerCase() : String(err).toLowerCase();
+  return (
+    msg.includes('bucket does not exist') ||
+    msg.includes('no such bucket') ||
+    msg.includes('specified bucket')
+  );
+}
+
+function disableBucket(reason: unknown, silent = false) {
   if (!cacheBucket) return;
   cacheBucket = null;
-  console.warn(
-    '[tts-cache] shared bucket cache disabled:',
-    reason instanceof Error ? reason.message : reason
-  );
+  if (!silent) {
+    console.log(
+      '[tts-cache] shared bucket cache disabled (using memory/disk cache):',
+      reason instanceof Error ? reason.message : reason
+    );
+  }
 }
 
 async function initBucketCache(): Promise<void> {
@@ -481,16 +493,16 @@ async function initBucketCache(): Promise<void> {
   }
   try {
     const bucket = getAdminStorage(adminApp).bucket(CACHE_BUCKET_NAME);
-    // Probe credentials + permissions once at startup.
-    await bucket.file(`${BUCKET_PREFIX}.probe`).exists();
+    // Verify the bucket itself actually exists before enabling writes.
+    const [bucketExists] = await bucket.exists();
+    if (!bucketExists) {
+      cacheBucket = null;
+      return;
+    }
     cacheBucket = bucket;
     console.log(`[tts-cache] shared bucket cache: gs://${CACHE_BUCKET_NAME}/${BUCKET_PREFIX}`);
-  } catch (err) {
-    console.warn(
-      `[tts-cache] shared bucket cache unavailable (gs://${CACHE_BUCKET_NAME}). ` +
-        'Audio is still cached in memory/disk and in each browser. Reason:',
-      err instanceof Error ? err.message : err
-    );
+  } catch {
+    cacheBucket = null;
   }
 }
 
@@ -502,7 +514,9 @@ async function bucketGet(hash: string): Promise<Buffer | undefined> {
     return buf;
   } catch (err) {
     const status = errorStatus(err);
-    if (status === 401 || status === 403) disableBucket(err);
+    if (status === 401 || status === 403 || isBucketMissingError(err)) {
+      disableBucket(err, true);
+    }
     return undefined;
   }
 }
@@ -518,8 +532,9 @@ async function bucketSet(hash: string, buf: Buffer): Promise<void> {
     });
   } catch (err) {
     const status = errorStatus(err);
-    if (status === 401 || status === 403) disableBucket(err);
-    else console.warn('[tts-cache] bucket write failed:', err instanceof Error ? err.message : err);
+    if (status === 401 || status === 403 || status === 404 || isBucketMissingError(err)) {
+      disableBucket(err, true);
+    }
   }
 }
 
@@ -615,7 +630,8 @@ async function createApp() {
   // Single-speaker natural AI TTS via Microsoft Edge Neural Voices (free, unlimited)
   app.post('/api/tts', allowTtsCaller, async (req, res) => {
     try {
-      const rawText = typeof req.body?.text === 'string' ? req.body.text.trim() : '';
+      const inputText = typeof req.body?.text === 'string' ? req.body.text.trim() : '';
+      const rawText = prepareTextForSpeech(inputText);
       const voiceName =
         typeof req.body?.voiceName === 'string' && ALLOWED_VOICES.has(req.body.voiceName)
           ? req.body.voiceName
@@ -657,7 +673,10 @@ async function createApp() {
       const sanitized = lines
         .map((line: { speaker?: string; text?: string }) => ({
           speaker: line?.speaker === 'B' ? 'B' : 'A',
-          text: typeof line?.text === 'string' ? line.text.trim().slice(0, 260) : '',
+          text:
+            typeof line?.text === 'string'
+              ? prepareTextForSpeech(line.text).slice(0, 260)
+              : '',
         }))
         .filter((l: { text: string }) => l.text.length > 0);
 
@@ -841,23 +860,58 @@ Return STRICT JSON with exactly these 5 string keys:
   });
 
   // -------------------------------------------------------------------------
-  // POST /api/coaching-request — Send 1-on-1 booking notification email to Admin
-  // Rate-limited per IP (max 5 requests / 10 minutes). Works cleanly with or
-  // without RESEND_API_KEY (Firestore inbox always captures signed-in bookings).
+  // Direct 1-on-1 Coaching Inbox (allows frictionless guest + signed-in submit;
+  // Admin reads & updates status via Firebase ID Token verification)
   // -------------------------------------------------------------------------
+  interface StoredCoachingRequest {
+    id: string;
+    userId: string;
+    learnerName: string;
+    contact: string;
+    schedule: string;
+    trickySounds: string;
+    completedCount: number;
+    languageMode: 'bilingual' | 'vi' | 'en';
+    status: 'pending' | 'contacted' | 'scheduled' | 'archived';
+    adminNote: string;
+    createdAtMs: number;
+    updatedAtMs: number;
+  }
+
+  const COACHING_STORE_FILE = process.env.K_SERVICE
+    ? '/tmp/escapeless-coaching-requests.json'
+    : path.join(__dirname, '.coaching-requests.json');
+  const VALID_COACHING_STATUSES = new Set(['pending', 'contacted', 'scheduled', 'archived']);
   const coachingHitsByIp = new Map<string, number[]>();
   const COACHING_WINDOW_MS = 10 * 60 * 1000;
-  const COACHING_MAX_PER_WINDOW = 5;
+  const COACHING_MAX_PER_WINDOW = 6;
 
-  const escapeHtml = (input: string): string =>
-    input
-      .replace(/&/g, '&amp;')
-      .replace(/</g, '&lt;')
-      .replace(/>/g, '&gt;')
-      .replace(/"/g, '&quot;')
-      .replace(/'/g, '&#39;');
+  let coachingRequestsCache: StoredCoachingRequest[] = [];
+  try {
+    if (fs.existsSync(COACHING_STORE_FILE)) {
+      const raw = fs.readFileSync(COACHING_STORE_FILE, 'utf-8');
+      const parsed = JSON.parse(raw);
+      if (Array.isArray(parsed)) {
+        coachingRequestsCache = parsed.slice(0, 500);
+      }
+    }
+  } catch {
+    coachingRequestsCache = [];
+  }
 
-  app.post('/api/coaching-request', async (req: Request, res: Response) => {
+  const persistCoachingStore = async () => {
+    try {
+      await fsp.writeFile(
+        COACHING_STORE_FILE,
+        JSON.stringify(coachingRequestsCache.slice(0, 500), null, 2),
+        'utf-8'
+      );
+    } catch {
+      // In-memory store remains intact even on read-only environments
+    }
+  };
+
+  app.post('/api/coaching-requests', async (req: Request, res: Response) => {
     const rawIp =
       (typeof req.headers['x-forwarded-for'] === 'string'
         ? req.headers['x-forwarded-for'].split(',')[0]?.trim()
@@ -869,7 +923,6 @@ Return STRICT JSON with exactly these 5 string keys:
     if (recent.length >= COACHING_MAX_PER_WINDOW) {
       return res.status(429).json({
         error: 'Bạn gửi hơi nhanh, vui lòng đợi vài phút rồi thử lại nhé.',
-        code: 'RATE_LIMITED',
       });
     }
     recent.push(now);
@@ -885,100 +938,87 @@ Return STRICT JSON with exactly these 5 string keys:
     const contact =
       typeof req.body?.contact === 'string' ? req.body.contact.trim().slice(0, 160) : '';
     const schedule =
-      typeof req.body?.schedule === 'string' ? req.body.schedule.trim().slice(0, 100) : '';
+      typeof req.body?.schedule === 'string' && req.body.schedule.trim()
+        ? req.body.schedule.trim().slice(0, 100)
+        : 'Linh hoạt (Admin gợi ý giờ)';
     const trickySounds =
       typeof req.body?.trickySounds === 'string' ? req.body.trickySounds.trim().slice(0, 500) : '';
     const completedCount =
       typeof req.body?.completedCount === 'number' && Number.isFinite(req.body.completedCount)
         ? Math.max(0, Math.min(4200, Math.round(req.body.completedCount)))
         : 0;
-    const languageMode =
+    const languageMode: 'bilingual' | 'vi' | 'en' =
       req.body?.languageMode === 'en' || req.body?.languageMode === 'vi'
         ? req.body.languageMode
         : 'bilingual';
+    const uid =
+      typeof req.body?.uid === 'string' && SAFE_ID_RE.test(req.body.uid)
+        ? req.body.uid.slice(0, 128)
+        : 'guest';
 
     if (learnerName.length < 1 || contact.length < 3) {
       return res.status(400).json({
-        error: 'Vui lòng nhập tên và Email hoặc Zalo/SĐT để Admin liên hệ lại nhé.',
-        code: 'INVALID_INPUT',
+        error: 'Vui lòng nhập tên và Zalo, SĐT hoặc Gmail để Admin liên hệ lại nhé.',
       });
     }
 
-    const resendApiKey = (process.env.RESEND_API_KEY || '').trim();
-    const adminEmails = (
-      process.env.ADMIN_NOTIFY_EMAIL || 'vothithuthao15677@gmail.com,hello.escapeless@gmail.com'
-    )
-      .split(',')
-      .map((s) => s.trim())
-      .filter((s) => s.includes('@'));
-    const fromEmail =
-      (process.env.RESEND_FROM_EMAIL || '').trim() ||
-      'Escapeless English <onboarding@resend.dev>';
+    const id = `srv_${now}_${crypto.randomBytes(4).toString('hex')}`;
+    const record: StoredCoachingRequest = {
+      id,
+      userId: uid,
+      learnerName,
+      contact,
+      schedule,
+      trickySounds,
+      completedCount,
+      languageMode,
+      status: 'pending',
+      adminNote: '',
+      createdAtMs: now,
+      updatedAtMs: now,
+    };
 
-    if (!resendApiKey || adminEmails.length === 0) {
-      return res.json({
-        ok: true,
-        emailed: false,
-        reason: 'EMAIL_NOT_CONFIGURED',
-      });
+    coachingRequestsCache.unshift(record);
+    if (coachingRequestsCache.length > 500) {
+      coachingRequestsCache = coachingRequestsCache.slice(0, 500);
     }
+    await persistCoachingStore();
 
-    const htmlBody = `
-      <div style="font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif; color: #18181B; max-width: 560px; line-height: 1.6;">
-        <h2 style="margin: 0 0 12px; color: #0F766E;">Đăng ký buổi kèm 1-on-1 mới · Escapeless English</h2>
-        <table style="width: 100%; border-collapse: collapse; font-size: 14px;">
-          <tr><td style="padding: 6px 0; color: #64748B; width: 150px;">Học viên:</td><td style="padding: 6px 0; font-weight: 600;">${escapeHtml(learnerName)}</td></tr>
-          <tr><td style="padding: 6px 0; color: #64748B;">Liên hệ (Email/Zalo):</td><td style="padding: 6px 0; font-weight: 600;">${escapeHtml(contact)}</td></tr>
-          <tr><td style="padding: 6px 0; color: #64748B;">Khung giờ mong muốn:</td><td style="padding: 6px 0;">${escapeHtml(schedule || 'Cuối tuần linh hoạt')}</td></tr>
-          <tr><td style="padding: 6px 0; color: #64748B;">Tiến độ hiện tại:</td><td style="padding: 6px 0;">Đã hoàn thành ${completedCount} bài học (${escapeHtml(languageMode)})</td></tr>
-          <tr><td style="padding: 6px 0; color: #64748B; vertical-align: top;">Mục tiêu / Âm muốn sửa:</td><td style="padding: 6px 0;">${escapeHtml(trickySounds || '(Chưa ghi chú thêm)')}</td></tr>
-        </table>
-      </div>
-    `;
+    return res.status(201).json({ ok: true, id });
+  });
 
-    const textBody = [
-      'Đăng ký buổi kèm 1-on-1 mới · Escapeless English',
-      `Học viên: ${learnerName}`,
-      `Liên hệ: ${contact}`,
-      `Khung giờ: ${schedule || 'Cuối tuần linh hoạt'}`,
-      `Tiến độ: ${completedCount} bài đã hoàn thành`,
-      `Mục tiêu / Âm muốn sửa: ${trickySounds || '(Chưa ghi chú thêm)'}`,
-    ].join('\n');
-
-    try {
-      const emailRes = await fetch('https://api.resend.com/emails', {
-        method: 'POST',
-        headers: {
-          Authorization: `Bearer ${resendApiKey}`,
-          'Content-Type': 'application/json',
-        },
-        body: JSON.stringify({
-          from: fromEmail,
-          to: adminEmails,
-          subject: `[Escapeless 1-on-1] ${learnerName} đăng ký buổi kèm cuối tuần`,
-          html: htmlBody,
-          text: textBody,
-          ...(contact.includes('@') ? { reply_to: contact } : {}),
-        }),
-        signal: AbortSignal.timeout(10000),
-      });
-
-      if (!emailRes.ok) {
-        return res.json({
-          ok: true,
-          emailed: false,
-          reason: 'EMAIL_PROVIDER_ERROR',
-        });
-      }
-
-      return res.json({ ok: true, emailed: true });
-    } catch {
-      return res.json({
-        ok: true,
-        emailed: false,
-        reason: 'EMAIL_TIMEOUT',
-      });
+  app.get('/api/admin/coaching-requests', requireLearner, (_req, res) => {
+    const callerEmail = String(res.locals.email || '');
+    if (!ADMIN_EMAILS.has(callerEmail)) {
+      return res.status(403).json({ error: 'Admin access required.' });
     }
+    return res.json({ items: coachingRequestsCache });
+  });
+
+  app.patch('/api/admin/coaching-requests/:id', requireLearner, async (req, res) => {
+    const callerEmail = String(res.locals.email || '');
+    if (!ADMIN_EMAILS.has(callerEmail)) {
+      return res.status(403).json({ error: 'Admin access required.' });
+    }
+    const id = String(req.params.id || '');
+    const target = coachingRequestsCache.find((r) => r.id === id);
+    if (!target) {
+      return res.status(404).json({ error: 'Coaching request not found.' });
+    }
+    const nextStatus =
+      typeof req.body?.status === 'string' && VALID_COACHING_STATUSES.has(req.body.status)
+        ? (req.body.status as StoredCoachingRequest['status'])
+        : target.status;
+    const nextNote =
+      typeof req.body?.adminNote === 'string'
+        ? req.body.adminNote.trim().slice(0, 500)
+        : target.adminNote;
+
+    target.status = nextStatus;
+    target.adminNote = nextNote;
+    target.updatedAtMs = Date.now();
+    await persistCoachingStore();
+    return res.json({ ok: true });
   });
 
   // Mount Vite middleware in development (initialized asynchronously so port 3000
@@ -1010,9 +1050,33 @@ Return STRICT JSON with exactly these 5 string keys:
     });
   } else {
     const distPath = path.resolve(__dirname, 'dist');
-    app.use(express.static(distPath));
-    app.get('*', (_req, res) => {
-      res.sendFile(path.join(distPath, 'index.html'));
+    const indexHtmlPath = path.join(distPath, 'index.html');
+    const cachedIndexHtml = fs.existsSync(indexHtmlPath)
+      ? fs.readFileSync(indexHtmlPath, 'utf-8')
+      : null;
+
+    app.use(express.static(distPath, { index: false }));
+    app.get('*', (req, res) => {
+      if (!cachedIndexHtml) {
+        res.sendFile(indexHtmlPath);
+        return;
+      }
+      const envOrigin = (process.env.APP_URL || '').trim().replace(/\/+$/, '');
+      const protoHeader = req.headers['x-forwarded-proto'];
+      const proto =
+        typeof protoHeader === 'string' && protoHeader.length > 0
+          ? protoHeader.split(',')[0].trim()
+          : req.protocol || 'https';
+      const hostHeader = req.headers['x-forwarded-host'] || req.headers.host;
+      const host =
+        typeof hostHeader === 'string' && hostHeader.length > 0
+          ? hostHeader.split(',')[0].trim()
+          : '';
+      const origin = envOrigin || (host ? `${proto}://${host}` : '');
+      const renderedHtml = origin
+        ? cachedIndexHtml.replace(/content="\/og-cover\.jpg"/g, `content="${origin}/og-cover.jpg"`)
+        : cachedIndexHtml;
+      res.type('html').send(renderedHtml);
     });
   }
 

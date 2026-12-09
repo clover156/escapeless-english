@@ -1,5 +1,6 @@
 import type { Config, Context } from '@netlify/functions';
 import { MsEdgeTTS, OUTPUT_FORMAT } from 'msedge-tts';
+import { prepareTextForSpeech } from '../../src/utils/speechText';
 
 const ALLOWED_VOICES = new Set(['Kore', 'Zephyr', 'Puck', 'Charon', 'Fenrir']);
 
@@ -151,7 +152,10 @@ export default async (req: Request, context: Context): Promise<Response> => {
       const sanitized = lines
         .map((line: { speaker?: string; text?: string }) => ({
           speaker: line?.speaker === 'B' ? 'B' : 'A',
-          text: typeof line?.text === 'string' ? line.text.trim().slice(0, 260) : '',
+          text:
+            typeof line?.text === 'string'
+              ? prepareTextForSpeech(line.text).slice(0, 260)
+              : '',
         }))
         .filter((l) => l.text.length > 0);
 
@@ -188,7 +192,8 @@ export default async (req: Request, context: Context): Promise<Response> => {
       });
     }
 
-    const rawText = typeof body?.text === 'string' ? body.text.trim() : '';
+    const inputText = typeof body?.text === 'string' ? body.text.trim() : '';
+    const rawText = prepareTextForSpeech(inputText);
     const voiceName =
       typeof body?.voiceName === 'string' && ALLOWED_VOICES.has(body.voiceName)
         ? body.voiceName

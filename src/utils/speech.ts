@@ -8,6 +8,7 @@
  */
 
 import { auth } from '../lib/firebase';
+import { prepareTextForSpeech } from './speechText';
 
 export type NaturalVoiceId = 'Kore' | 'Zephyr' | 'Puck' | 'Charon';
 
@@ -203,7 +204,7 @@ async function getIdTokenOrNull(): Promise<string | null> {
 // Persistent browser cache (Cache Storage): each clip is downloaded once per
 // device and replays offline-fast across sessions, even after reloads.
 // ---------------------------------------------------------------------------
-const PERSISTENT_CACHE_NAME = 'escapeless-tts-v4';
+const PERSISTENT_CACHE_NAME = 'escapeless-tts-v5';
 const PERSISTENT_CACHE_MAX_ENTRIES = 800;
 let persistentPutsSinceTrim = 0;
 
@@ -378,7 +379,10 @@ export async function fetchTtsAudioUrl(params: {
 }): Promise<string> {
   const voiceName = params.voiceName || getSelectedVoice();
   const pace = params.pace || 'natural';
-  const cleanText = params.text.trim();
+  const cleanText = prepareTextForSpeech(params.text);
+  if (!cleanText) {
+    throw new Error('Không có nội dung để đọc.');
+  }
   const key = getSingleAudioCacheKey(cleanText, voiceName, pace);
 
   return loadAudioUrl(
@@ -396,12 +400,18 @@ export async function fetchDialogueAudioUrl(params: {
 }): Promise<string> {
   const voiceA = params.voiceA || 'Kore';
   const voiceB = params.voiceB || 'Puck';
-  const key = `dialogue:${voiceA}:${voiceB}:${JSON.stringify(params.lines)}`;
+  const cleanLines = params.lines
+    .map((line) => ({
+      speaker: line.speaker,
+      text: prepareTextForSpeech(line.text),
+    }))
+    .filter((line) => line.text.length > 0);
+  const key = `dialogue:${voiceA}:${voiceB}:${JSON.stringify(cleanLines)}`;
 
   return loadAudioUrl(
     key,
     '/api/tts/dialogue',
-    { lines: params.lines, voiceA, voiceB },
+    { lines: cleanLines, voiceA, voiceB },
     'Không thể tạo hội thoại 2 giọng lúc này.'
   );
 }
@@ -422,11 +432,13 @@ function speakWithBrowserVoice(
   }
 ): boolean {
   if (typeof window === 'undefined' || !('speechSynthesis' in window)) return false;
+  const spoken = prepareTextForSpeech(text);
+  if (!spoken) return false;
   const synth = window.speechSynthesis;
   const preferGb = voiceName === 'Zephyr' || voiceName === 'Charon';
   const targetLang = preferGb ? 'en-GB' : 'en-US';
 
-  const utterance = new SpeechSynthesisUtterance(text);
+  const utterance = new SpeechSynthesisUtterance(spoken);
   utterance.lang = targetLang;
   utterance.rate = Math.max(0.6, Math.min(1.1, rate));
 
@@ -559,10 +571,12 @@ export function prefetchSpeech(
     pace?: 'slow' | 'natural';
   }
 ): void {
+  const cleanText = prepareTextForSpeech(text);
+  if (!cleanText) return;
   const primary = options?.voiceName || getSelectedVoice();
   const resolvedVoice = options?.speaker === 'B' ? getPartnerVoice(primary) : primary;
   fetchTtsAudioUrl({
-    text,
+    text: cleanText,
     voiceName: resolvedVoice,
     pace: options?.pace || 'natural',
   }).catch(() => {
@@ -582,7 +596,7 @@ export function speakText(
     onError?: (message: string) => void;
   }
 ): void {
-  const cleanText = text.trim();
+  const cleanText = prepareTextForSpeech(text);
   if (!cleanText) return;
 
   stopSpeaking();

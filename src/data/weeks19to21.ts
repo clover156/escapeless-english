@@ -28,9 +28,12 @@ const WEEK_19 = buildWeekLessons({
       ],
       patterns: [
         {
-          en: 'Nghe chậm 0.85x → Nghe thường 1.0x → Nói không nhìn chữ.',
-          vi: 'Quy trình 3 nhịp để loại bỏ hoàn toàn các lỗi vấp cũ.',
-          note: { vi: 'Đừng bỏ qua âm cuối -s và âm /ð/!', en: 'Pay special attention to -s endings and /ð/!' },
+          en: "My older brother lives in Ho Chi Minh City, and she doesn't stay up late.",
+          vi: 'Anh trai mình sống ở TP.HCM, còn cô ấy không thức khuya.',
+          note: {
+            vi: 'Quy trình 3 nhịp: Nghe chậm 0.85x → Nghe thường 1.0x → Nói không nhìn chữ. Đừng bỏ qua âm cuối -s và âm /ð/!',
+            en: '3-step rhythm: listen at 0.85x, then 1.0x, then speak without notes. Keep -s endings and /ð/ clear!',
+          },
         },
       ],
       pronunciation: [
@@ -83,9 +86,12 @@ const WEEK_19 = buildWeekLessons({
       ],
       patterns: [
         {
-          en: 'Mỗi chủ đề chỉ cần nhớ 2 cụm xương sống là đủ mở cả cuộc hội thoại!',
-          vi: 'Luyện bật cả cụm tự nhiên thay vì ghép từng từ rời.',
-          note: { vi: 'Ví dụ: "on Wednesday evenings", "with less sugar", "twenty percent off", "next to the window".', en: 'Speak in ready-made chunks for instant fluency.' },
+          en: 'On Wednesday evenings, I always grab iced coffee with less sugar right downstairs.',
+          vi: 'Tối thứ Tư mình luôn mua cà phê đá ít đường ngay dưới nhà.',
+          note: {
+            vi: 'Mỗi chủ đề chỉ cần nhớ 2 cụm xương sống ("on Wednesday evenings", "with less sugar", "right downstairs") là đủ mở cả cuộc hội thoại!',
+            en: 'Speak in ready-made chunks for instant fluency.',
+          },
         },
       ],
       pronunciation: [
@@ -135,9 +141,12 @@ const WEEK_19 = buildWeekLessons({
       ],
       patterns: [
         {
-          en: 'Nghe ý chính (Lần 1) → Nghe chi tiết số liệu & ngày giờ (Lần 2) → Kiểm tra kết quả.',
-          vi: 'Chiến thuật nghe bài test cực hiệu quả.',
-          note: { vi: 'Không cần hiểu 100% từng từ nhỏ — hãy tập trung vào từ khóa chính!', en: 'Focus on keywords, numbers, and days—not every tiny word!' },
+          en: 'My name is Mai, and I live next to a quiet park in Da Nang.',
+          vi: 'Mình tên Mai, sống cạnh một công viên yên tĩnh ở Đà Nẵng.',
+          note: {
+            vi: 'Chiến thuật nghe: Nghe ý chính (Lần 1) → Nghe chi tiết số liệu & ngày giờ (Lần 2) → Kiểm tra kết quả. Tập trung vào từ khóa chính!',
+            en: 'Listen for main ideas first, then numbers and days—focus on key stressed words!',
+          },
         },
       ],
       pronunciation: [
@@ -221,9 +230,13 @@ const WEEK_19 = buildWeekLessons({
       ],
       patterns: [
         {
-          en: 'Sai: "She don\'t likes coffee" → Đúng: "She doesn\'t like coffee."',
-          vi: 'Chỉ gắn -s một chỗ duy nhất (hoặc ở động từ chính, hoặc ở does/doesn\'t)!',
-          note: { vi: 'Tự kiểm tra câu nói của mình trong 1 giây bằng quy tắc này.', en: 'One -s per clause—never double up!' },
+          template: "She doesn't + [base verb] (not 'don't likes')",
+          en: "She doesn't like coffee, and she doesn't stay up late.",
+          vi: 'Cô ấy không thích cà phê và không thức khuya.',
+          note: {
+            vi: 'Chỉ gắn -s một chỗ duy nhất (hoặc ở động từ chính, hoặc ở does/doesn’t — tránh nói "She don\'t likes coffee").',
+            en: 'One -s per clause—never double up!',
+          },
         },
       ],
       pronunciation: [
@@ -353,9 +366,12 @@ const WEEK_19 = buildWeekLessons({
       ],
       patterns: [
         {
-          en: 'Nghe từ hỏi → Chốt đúng thì/cấu trúc → Thêm 1 chi tiết nhỏ.',
-          vi: 'Công thức trả lời điểm tối đa cho mọi bài kiểm tra nói!',
-          note: { vi: 'Luôn nói cả câu trọn vẹn thay vì trả lời 1–2 từ.', en: 'Speak in full sentences every single time.' },
+          en: 'My close friend Lan is a nurse, and she lives in Thu Duc.',
+          vi: 'Bạn thân Lan là y tá và cô ấy sống ở Thủ Đức.',
+          note: {
+            vi: 'Công thức trả lời nhanh: Nghe từ hỏi → Chốt đúng thì/cấu trúc → Thêm 1 chi tiết nhỏ. Luôn nói cả câu trọn vẹn!',
+            en: 'Catch the question word, lock in the right tense, and add one concrete detail in a full sentence.',
+          },
         },
       ],
       pronunciation: [
@@ -1232,9 +1248,13 @@ const WEEK_21 = buildWeekLessons({
       ],
       patterns: [
         {
-          en: 'Khẳng định: I kən [VERB]! · Phủ định: I KÆNT [verb]!',
-          vi: 'Khẳng định nhấn động từ; Phủ định nhấn ngay chữ CAN\'T!',
-          note: { vi: 'Áp dụng mẹo này khi nói, người nước ngoài sẽ hiểu bạn ngay lập tức 100%!', en: 'Use this stress pattern and native speakers will never mishear you!' },
+          template: "I can [VERB] (light /kən/) · I CAN'T [verb] (stressed /kænt/)",
+          en: "I can swim pretty well, but I can't drive yet.",
+          vi: 'Mình biết bơi khá tốt, nhưng mình chưa biết lái xe.',
+          note: {
+            vi: 'Khẳng định nhấn vào động từ (I kən SWIM); phủ định nhấn rõ chữ CAN’T (I KÆNT drive) — áp dụng mẹo này người nước ngoài sẽ hiểu ngay 100%!',
+            en: 'Stress the verb for positive "can", and stress "CAN’T" for negative—native speakers will never mishear you!',
+          },
         },
       ],
       pronunciation: [

@@ -169,9 +169,13 @@ const WEEK_24 = buildWeekLessons({
       ],
       patterns: [
         {
-          en: '[Kết quả] BECAUSE [nguyên nhân]. ↔ [Nguyên nhân], SO [kết quả].',
-          vi: 'Đảo hai cách nói linh hoạt tùy ý bạn muốn nhấn vế nào trước!',
-          note: { vi: 'Xóa bỏ hoàn toàn lỗi "Because it rains, so I stay home" ngay từ hôm nay!', en: 'Eliminate "Because..., so..." permanently today!' },
+          template: '[Result] because [reason]. ↔ [Reason], so [result].',
+          en: "I'm staying home because it's raining. It's raining, so I'm staying home.",
+          vi: 'Mình ở nhà vì trời đang mưa. Trời đang mưa nên mình ở nhà.',
+          note: {
+            vi: 'Đảo hai cách nói linh hoạt (chỉ chọn BECAUSE hoặc SO, không dùng cả hai chung 1 câu!).',
+            en: 'Use either BECAUSE or SO—never both in the same sentence!',
+          },
         },
       ],
       pronunciation: [
@@ -548,9 +552,12 @@ const WEEK_25 = buildWeekLessons({
       ],
       patterns: [
         {
-          en: 'So sánh bản thu âm hôm nay với Tuần 13 hoặc Tuần 19 — bạn sẽ thấy giọng mình tự nhiên hơn rõ rệt!',
-          vi: 'Tự nghe lại giọng mình chính là cách tốt nhất để thấy sự trưởng thành.',
-          note: { vi: 'Giữ nhịp chậm rãi, rõ ràng và thả lỏng khẩu hình nhé!', en: 'Stay relaxed, clear, and natural!' },
+          en: "I can use Excel well, and I enjoy reading books because it helps clear my mind.",
+          vi: 'Mình dùng Excel tốt và rất thích đọc sách vì giúp đầu óc nhẹ nhõm.',
+          note: {
+            vi: 'So sánh bản thu âm hôm nay với Tuần 13 hoặc Tuần 19 — bạn sẽ thấy giọng mình tự nhiên hơn rõ rệt!',
+            en: 'Compare today’s recording with Week 13 or Week 19—stay relaxed, clear, and natural!',
+          },
         },
       ],
       pronunciation: [
@@ -602,9 +609,12 @@ const WEEK_25 = buildWeekLessons({
       ],
       patterns: [
         {
-          en: 'Ghép 2 cụm từ 2 tuần khác nhau vào cùng 1 câu để tăng độ linh hoạt!',
-          vi: 'Ví dụ: "It\'s sunny today, so I\'m going to the café on foot to clear my mind."',
-          note: { vi: 'Khi bạn tự do trộn các tuần lại với nhau, đó chính là lúc bạn thực sự LÀM CHỦ tiếng Anh!', en: 'Freely remixing topics is the true sign of speaking fluency!' },
+          en: "It's sunny today, so I'm going to the café on foot to clear my mind.",
+          vi: 'Hôm nay trời nắng nên mình đi bộ ra quán cà phê cho nhẹ đầu óc.',
+          note: {
+            vi: 'Ghép 2 cụm từ 2 tuần khác nhau vào cùng 1 câu để tăng độ linh hoạt — đó chính là dấu hiệu bạn thực sự làm chủ tiếng Anh!',
+            en: 'Freely remixing chunks across topics is the true sign of speaking fluency!',
+          },
         },
       ],
       pronunciation: [
@@ -653,9 +663,12 @@ const WEEK_25 = buildWeekLessons({
       ],
       patterns: [
         {
-          en: 'Nghe bắt 4 lớp thông tin: Đang ở đâu/làm gì · Đường đi · Khả năng/Sở thích · Thời tiết.',
-          vi: 'Tập trung nắm ý chính trước rồi bắt chi tiết ở lần nghe thứ 2!',
-          note: { vi: 'Đừng vội mở script trước khi trả lời hết 4 câu nhé!', en: 'Finish all 4 questions before opening the script!' },
+          en: "Right now I'm relaxing in Da Nang, and the weather is sunny and breezy.",
+          vi: 'Ngay lúc này mình đang thư giãn ở Đà Nẵng và trời nắng có gió nhẹ.',
+          note: {
+            vi: 'Nghe bắt 4 lớp thông tin: Đang ở đâu/làm gì · Đường đi · Khả năng/Sở thích · Thời tiết. Hoàn thành đủ 4 câu hỏi trước khi mở script nhé!',
+            en: 'Track 4 layers while listening: current action, directions, skills/hobbies, and weather.',
+          },
         },
       ],
       pronunciation: [
@@ -739,9 +752,12 @@ const WEEK_25 = buildWeekLessons({
       ],
       patterns: [
         {
-          en: 'Kiểm tra nhanh 3 câu bẫy trong bài quiz bên dưới để chắc chắn bạn đạt 100%!',
-          vi: 'Đọc to mỗi câu đúng 2 lần cho quen tai nhé.',
-          note: { vi: 'Ngữ pháp chỉ thực sự sống khi bạn nói to ra miệng!', en: 'Speak the accurate sentences aloud so they stick!' },
+          en: "He can speak English well, and today I'm working from home because it's raining.",
+          vi: 'Anh ấy nói tiếng Anh tốt, còn hôm nay mình làm việc ở nhà vì trời đang mưa.',
+          note: {
+            vi: 'Kiểm tra nhanh 3 câu bẫy trong bài quiz bên dưới và đọc to mỗi câu đúng 2 lần cho quen tai nhé!',
+            en: 'Check the 3 quiz traps below and speak the accurate sentences aloud so they stick!',
+          },
         },
       ],
       pronunciation: [
@@ -869,9 +885,12 @@ const WEEK_25 = buildWeekLessons({
       ],
       patterns: [
         {
-          en: 'Bật câu đầy đủ + 1 vế mở rộng (because / so / extra detail).',
-          vi: 'Cách trả lời đạt chuẩn A1 vững chắc!',
-          note: { vi: 'Mỗi câu 10–15 từ là độ dài hoàn hảo.', en: 'Aim for natural 10–15 word answers.' },
+          en: 'I enjoy reading on weekends because it helps me recharge after work.',
+          vi: 'Mình thích đọc sách vào cuối tuần vì giúp mình nạp lại năng lượng sau giờ làm.',
+          note: {
+            vi: 'Công thức trả lời vững chắc chuẩn A1: Bật câu đầy đủ + 1 vế mở rộng (because / so / chi tiết phụ), dài khoảng 10–15 từ.',
+            en: 'Aim for natural 10–15 word answers: direct sentence + one reason or extra detail.',
+          },
         },
       ],
       pronunciation: [

@@ -14,9 +14,11 @@ export interface CheckpointMilestone {
   subtitleEn: string;
 }
 
+export type CheckpointQuestionType = 'listening' | 'vocab' | 'pattern' | 'situation';
+
 export interface CheckpointQuestion {
   id: string;
-  type: 'listening' | 'reading';
+  type: CheckpointQuestionType;
   weekNumber: number;
   promptVi: string;
   promptEn: string;
@@ -26,6 +28,10 @@ export interface CheckpointQuestion {
   explanationVi: string;
   explanationEn: string;
 }
+
+export const CHECKPOINT_QUESTION_COUNT = 12;
+export const CHECKPOINT_PASS_SCORE = 10; // >= 10/12 (83%) earns CEFR badge
+export const CHECKPOINT_EXAM_SECONDS = 10 * 60; // 10 minutes
 
 export const CHECKPOINT_MILESTONES: CheckpointMilestone[] = [
   {
@@ -126,9 +132,9 @@ export const CHECKPOINT_MILESTONES: CheckpointMilestone[] = [
   },
 ];
 
-function deterministicShuffle<T>(arr: T[], seed: number): T[] {
+function seededShuffle<T>(arr: T[], seed: number): T[] {
   const copy = [...arr];
-  let s = seed;
+  let s = Math.abs(Math.floor(seed)) % 2147483647 || 1337;
   for (let i = copy.length - 1; i > 0; i -= 1) {
     s = (s * 1664525 + 1013904223) % 4294967296;
     const j = s % (i + 1);
@@ -138,28 +144,86 @@ function deterministicShuffle<T>(arr: T[], seed: number): T[] {
 }
 
 /**
- * Generates 10 curriculum-backed questions (listening + reading/vocab) for a
- * Checkpoint milestone by lazy-loading only its CEFR stage chunk.
+ * Picks `count` unique, non-empty distractor strings using a per-question seed
+ * so consecutive questions NEVER repeat the exact same wrong choices.
+ */
+function pickDistinctDistractors(
+  candidates: string[],
+  excludeNormalized: Set<string>,
+  count: number,
+  seed: number
+): string[] {
+  const shuffled = seededShuffle(candidates, seed);
+  const picked: string[] = [];
+  const seen = new Set<string>(excludeNormalized);
+
+  for (const raw of shuffled) {
+    const clean = raw.trim();
+    if (!clean) continue;
+    const norm = clean.toLowerCase();
+    if (seen.has(norm)) continue;
+    seen.add(norm);
+    picked.push(clean);
+    if (picked.length >= count) break;
+  }
+  return picked;
+}
+
+function escapeRegExp(str: string): string {
+  return str.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+}
+
+/**
+ * Creates a clean fill-in-the-blank sentence by masking `targetWord` inside `sentence`.
+ * Returns null if the target word does not cleanly match as a standalone phrase.
+ */
+function maskWordInSentence(sentence: string, targetWord: string): string | null {
+  const cleanTarget = targetWord.trim();
+  if (cleanTarget.length < 2 || !sentence) return null;
+  const regex = new RegExp(`\\b${escapeRegExp(cleanTarget)}\\b`, 'i');
+  if (!regex.test(sentence)) return null;
+  return sentence.replace(regex, '________');
+}
+
+/**
+ * Generates a fresh 12-question CEFR Checkpoint exam across 4 skills:
+ * - 4 Listening Comprehension questions (audio)
+ * - 3 Vocabulary-in-Context questions (unique distractors per question)
+ * - 3 Pattern / Fill-in-the-Blank active usage questions
+ * - 2 Situational / Dialogue Response questions (from Speed Drill / Role-play)
+ *
+ * Pass a fresh `attemptSeed` (e.g. Date.now()) on every Retake so learners
+ * always receive a new randomized paper spanning multiple weeks of the stage.
  */
 export async function buildCheckpointQuestions(
-  milestone: CheckpointMilestone
+  milestone: CheckpointMilestone,
+  attemptSeed: number = Date.now()
 ): Promise<CheckpointQuestion[]> {
   const stageLessons = await loadStageLessons(milestone.stageId);
   const pool: LessonDay[] = stageLessons.filter(
     (l) => l.weekNumber >= milestone.weekStart && l.weekNumber <= milestone.weekEnd
   );
 
-  // Collect all vocab entries in this range for clean distractors
   const allVocab = pool.flatMap((l) =>
-    l.vocab.map((v) => ({
-      ...v,
-      weekNumber: l.weekNumber,
-      lessonId: l.id,
-    }))
+    l.vocab
+      .filter((v) => v.word && v.meaningVi && v.exampleEn)
+      .map((v) => ({
+        ...v,
+        weekNumber: l.weekNumber,
+        lessonId: l.id,
+      }))
   );
 
-  // Collect existing listening quiz items with 4 options
-  const listeningPool: CheckpointQuestion[] = [];
+  const allMeaningPool = allVocab.map((v) => v.meaningVi);
+  const allWordPool = allVocab.map((v) => v.word);
+
+  const usedWords = new Set<string>();
+  const usedListeningWeeks = new Set<number>();
+
+  // -------------------------------------------------------------------------
+  // SECTION 1: Listening Comprehension (4 questions from distinct weeks)
+  // -------------------------------------------------------------------------
+  const listeningCandidates: CheckpointQuestion[] = [];
   for (const lesson of pool) {
     if (!lesson.listeningQuiz) continue;
     for (const item of lesson.listeningQuiz.items) {
@@ -169,84 +233,286 @@ export async function buildCheckpointQuestions(
           ? item.options[item.correctIndex]
           : item.targetWord || '';
       if (!correct || !item.options.includes(correct)) continue;
-      listeningPool.push({
+      const uniqueOpts = Array.from(new Set(item.options.slice(0, 4).map((o) => o.trim()))).filter(
+        Boolean
+      );
+      if (uniqueOpts.length < 3 || !uniqueOpts.includes(correct.trim())) continue;
+      listeningCandidates.push({
         id: `${milestone.id}-lq-${lesson.id}-${item.id}`,
         type: 'listening',
         weekNumber: lesson.weekNumber,
         promptVi:
           item.question?.vi ||
-          'Nghe câu tiếng Anh rồi chọn từ/đáp án đúng nhất bạn nghe được:',
+          'Nghe câu tiếng Anh rồi chọn đáp án khớp nhất với nội dung bạn nghe được:',
         promptEn:
           item.question?.en ||
-          'Listen to the sentence and pick the matching word or answer:',
+          'Listen to the sentence and choose the answer that best matches what you heard:',
         audioText: item.audioText,
-        options: item.options.slice(0, 4),
-        correctAnswer: correct,
+        options: seededShuffle(uniqueOpts, attemptSeed + lesson.weekNumber * 13),
+        correctAnswer: correct.trim(),
         explanationVi:
-          item.explanation?.vi || `Câu mẫu trong Tuần ${lesson.weekNumber}: “${item.audioText}”`,
+          item.explanation?.vi || `Tuần ${lesson.weekNumber}: “${item.audioText}”`,
         explanationEn:
-          item.explanation?.en || `From Week ${lesson.weekNumber}: “${item.audioText}”`,
+          item.explanation?.en || `Week ${lesson.weekNumber}: “${item.audioText}”`,
       });
     }
   }
 
-  // Fallback audio-vocab listening items if a stage has fewer than 4 quiz items
-  const shuffledVocab = deterministicShuffle(allVocab, milestone.weekNumber * 31 + 7);
-  const usedWords = new Set<string>();
-  const pickedListening = deterministicShuffle(listeningPool, milestone.weekNumber * 17).slice(0, 4);
-
-  for (const v of shuffledVocab) {
+  const pickedListening: CheckpointQuestion[] = [];
+  for (const q of seededShuffle(listeningCandidates, attemptSeed + 101)) {
     if (pickedListening.length >= 4) break;
-    const key = v.word.toLowerCase();
-    if (usedWords.has(key) || !v.exampleEn || !v.meaningVi) continue;
-    const distractors = shuffledVocab
-      .filter((o) => o.word.toLowerCase() !== key && o.meaningVi !== v.meaningVi)
-      .slice(0, 3)
-      .map((o) => o.meaningVi);
+    if (usedListeningWeeks.has(q.weekNumber) && listeningCandidates.length > 8) continue;
+    usedListeningWeeks.add(q.weekNumber);
+    pickedListening.push(q);
+  }
+
+  // Fallback 1: contextual sentence listening from patterns (exampleEn -> exampleVi)
+  const allPatterns = pool.flatMap((l) =>
+    l.patterns
+      .filter((p) => p.exampleEn && p.exampleVi)
+      .map((p) => ({
+        exampleEn: p.exampleEn.trim(),
+        exampleVi: p.exampleVi.trim(),
+        weekNumber: l.weekNumber,
+        lessonId: l.id,
+      }))
+  );
+  let seedStep = 1;
+  for (const p of seededShuffle(allPatterns, attemptSeed + 188)) {
+    if (pickedListening.length >= 4) break;
+    if (usedListeningWeeks.has(p.weekNumber) && allPatterns.length > 8) continue;
+    const distractors = pickDistinctDistractors(
+      allPatterns.map((o) => o.exampleVi),
+      new Set([p.exampleVi.toLowerCase()]),
+      3,
+      attemptSeed + seedStep * 89
+    );
+    seedStep += 1;
     if (distractors.length < 3) continue;
-    usedWords.add(key);
-    const options = deterministicShuffle([v.meaningVi, ...distractors], v.weekNumber * 13 + key.length);
+    usedListeningWeeks.add(p.weekNumber);
     pickedListening.push({
-      id: `${milestone.id}-la-${v.lessonId}-${key}`,
+      id: `${milestone.id}-lp-${p.lessonId}-${seedStep}`,
       type: 'listening',
-      weekNumber: v.weekNumber,
-      promptVi: `Nghe từ/cụm từ sau rồi chọn nghĩa tiếng Việt đúng nhất:`,
-      promptEn: `Listen to the word/phrase and choose its correct Vietnamese meaning:`,
-      audioText: v.word,
-      options,
-      correctAnswer: v.meaningVi,
-      explanationVi: `“${v.word}” (${v.ipa}) nghĩa là: ${v.meaningVi}. Ví dụ: ${v.exampleEn}`,
-      explanationEn: `“${v.word}” (${v.ipa}) = ${v.meaningVi}. Example: ${v.exampleEn}`,
+      weekNumber: p.weekNumber,
+      promptVi: 'Nghe câu tiếng Anh sau rồi chọn bản dịch đúng ý nhất:',
+      promptEn: 'Listen to the English sentence and choose the most accurate meaning:',
+      audioText: p.exampleEn,
+      options: seededShuffle([p.exampleVi, ...distractors], attemptSeed + seedStep * 37),
+      correctAnswer: p.exampleVi,
+      explanationVi: `Tuần ${p.weekNumber}: “${p.exampleEn}” → ${p.exampleVi}`,
+      explanationEn: `Week ${p.weekNumber}: “${p.exampleEn}” → ${p.exampleVi}`,
     });
   }
 
-  // Build 6 reading/vocabulary-in-context questions from distinct weeks across the milestone
-  const readingQuestions: CheckpointQuestion[] = [];
-  const step = Math.max(1, Math.floor(shuffledVocab.length / 20));
-  for (let i = 0; i < shuffledVocab.length && readingQuestions.length < 6; i += step) {
-    const v = shuffledVocab[i];
+  // Fallback 2: contextual vocab sentence or phrase listening if still < 4
+  const shuffledVocab = seededShuffle(allVocab, attemptSeed + 202);
+  for (const v of shuffledVocab) {
+    if (pickedListening.length >= 4) break;
     const key = v.word.toLowerCase();
-    if (usedWords.has(key) || !v.meaningVi || !v.exampleEn) continue;
-    const distractors = shuffledVocab
-      .filter((o) => o.word.toLowerCase() !== key && o.meaningVi !== v.meaningVi)
-      .slice(0, 3)
-      .map((o) => o.meaningVi);
+    if (usedWords.has(key) || !v.meaningVi) continue;
+    const useSentence = Boolean(v.exampleEn && v.exampleVi);
+    const correctText = (useSentence ? v.exampleVi : v.meaningVi).trim();
+    const distractorSource = useSentence
+      ? allVocab.map((o) => o.exampleVi).filter(Boolean)
+      : allMeaningPool;
+    const distractors = pickDistinctDistractors(
+      distractorSource,
+      new Set([correctText.toLowerCase()]),
+      3,
+      attemptSeed + seedStep * 97
+    );
+    seedStep += 1;
     if (distractors.length < 3) continue;
     usedWords.add(key);
+    pickedListening.push({
+      id: `${milestone.id}-la-${v.lessonId}-${seedStep}`,
+      type: 'listening',
+      weekNumber: v.weekNumber,
+      promptVi: useSentence
+        ? 'Nghe câu tiếng Anh sau rồi chọn bản dịch đúng ý nhất:'
+        : 'Nghe từ/cụm từ tiếng Anh sau rồi chọn nghĩa đúng nhất:',
+      promptEn: useSentence
+        ? 'Listen to the English sentence and choose the most accurate meaning:'
+        : 'Listen to the English word/phrase and choose its correct meaning:',
+      audioText: useSentence ? v.exampleEn : v.word,
+      options: seededShuffle([correctText, ...distractors], attemptSeed + seedStep * 41),
+      correctAnswer: correctText,
+      explanationVi: useSentence
+        ? `Tuần ${v.weekNumber}: “${v.exampleEn}” → ${v.exampleVi}`
+        : `Tuần ${v.weekNumber}: “${v.word}” (${v.ipa}) = ${v.meaningVi}`,
+      explanationEn: useSentence
+        ? `Week ${v.weekNumber}: “${v.exampleEn}” → ${v.exampleVi}`
+        : `Week ${v.weekNumber}: “${v.word}” (${v.ipa}) = ${v.meaningVi}`,
+    });
+  }
 
-    const options = deterministicShuffle([v.meaningVi, ...distractors], i * 19 + milestone.weekNumber);
-    readingQuestions.push({
-      id: `${milestone.id}-rd-${v.lessonId}-${key}`,
-      type: 'reading',
+  // -------------------------------------------------------------------------
+  // SECTION 2: Active Sentence Pattern / Cloze Fill-in-the-Blank (3 questions)
+  // -------------------------------------------------------------------------
+  const patternQuestions: CheckpointQuestion[] = [];
+  const usedPatternWeeks = new Set<number>();
+
+  for (const v of seededShuffle(allVocab, attemptSeed + 303)) {
+    if (patternQuestions.length >= 3) break;
+    const key = v.word.toLowerCase();
+    if (usedWords.has(key)) continue;
+    if (usedPatternWeeks.has(v.weekNumber) && allVocab.length > 20) continue;
+
+    const blanked = maskWordInSentence(v.exampleEn, v.word);
+    if (!blanked) continue;
+
+    // Prefer distractors of similar word count (single word vs phrase) for realistic difficulty
+    const targetWordCount = v.word.trim().split(/\s+/).length;
+    const sameLengthPool = allWordPool.filter(
+      (w) => Math.abs(w.trim().split(/\s+/).length - targetWordCount) <= 1
+    );
+    const distractors = pickDistinctDistractors(
+      sameLengthPool.length >= 6 ? sameLengthPool : allWordPool,
+      new Set([key]),
+      3,
+      attemptSeed + seedStep * 131
+    );
+    seedStep += 1;
+    if (distractors.length < 3) continue;
+
+    usedWords.add(key);
+    usedPatternWeeks.add(v.weekNumber);
+
+    patternQuestions.push({
+      id: `${milestone.id}-pt-${v.lessonId}-${seedStep}`,
+      type: 'pattern',
+      weekNumber: v.weekNumber,
+      promptVi: `Chọn từ/cụm tiếng Anh đúng để hoàn thành câu: “${blanked}” (Gợi ý: ${v.meaningVi})`,
+      promptEn: `Choose the natural English word/phrase to complete the sentence: “${blanked}”`,
+      options: seededShuffle([v.word.trim(), ...distractors], attemptSeed + seedStep * 53),
+      correctAnswer: v.word.trim(),
+      explanationVi: `Tuần ${v.weekNumber}: “${v.exampleEn}”${v.exampleVi ? ` — ${v.exampleVi}` : ''}`,
+      explanationEn: `Week ${v.weekNumber}: “${v.exampleEn}” (${v.word}: ${v.meaningVi})`,
+    });
+  }
+
+  // -------------------------------------------------------------------------
+  // SECTION 3: Situational / Dialogue Response (2 questions from SpeedDrill/RolePlay)
+  // -------------------------------------------------------------------------
+  const situationCandidates: {
+    id: string;
+    weekNumber: number;
+    partnerLine: string;
+    partnerVi?: string;
+    bestReply: string;
+  }[] = [];
+
+  for (const lesson of pool) {
+    if (lesson.speedDrill && lesson.speedDrill.length > 0) {
+      for (const sd of lesson.speedDrill) {
+        if (sd.questionEn && sd.modelAnswerEn) {
+          situationCandidates.push({
+            id: `${lesson.id}-sd-${sd.id}`,
+            weekNumber: lesson.weekNumber,
+            partnerLine: sd.questionEn.trim(),
+            partnerVi: sd.questionVi?.trim(),
+            bestReply: sd.modelAnswerEn.trim(),
+          });
+        }
+      }
+    }
+    if (lesson.rolePlay && lesson.rolePlay.lines.length >= 2) {
+      for (let i = 0; i < lesson.rolePlay.lines.length - 1; i += 1) {
+        const cur = lesson.rolePlay.lines[i];
+        const next = lesson.rolePlay.lines[i + 1];
+        if (cur.speaker === 'A' && next.speaker === 'B' && cur.textEn && next.textEn) {
+          situationCandidates.push({
+            id: `${lesson.id}-rp-${cur.id}`,
+            weekNumber: lesson.weekNumber,
+            partnerLine: cur.textEn.trim(),
+            partnerVi: cur.textVi?.trim(),
+            bestReply: next.textEn.trim(),
+          });
+        }
+      }
+    }
+  }
+
+  const allRepliesPool = situationCandidates.map((s) => s.bestReply);
+  const situationQuestions: CheckpointQuestion[] = [];
+  const usedSituationWeeks = new Set<number>();
+
+  for (const item of seededShuffle(situationCandidates, attemptSeed + 404)) {
+    if (situationQuestions.length >= 2) break;
+    if (usedSituationWeeks.has(item.weekNumber) && situationCandidates.length > 8) continue;
+
+    const distractors = pickDistinctDistractors(
+      allRepliesPool,
+      new Set([item.bestReply.toLowerCase()]),
+      3,
+      attemptSeed + seedStep * 157
+    );
+    seedStep += 1;
+    if (distractors.length < 3) continue;
+
+    usedSituationWeeks.add(item.weekNumber);
+    situationQuestions.push({
+      id: `${milestone.id}-sit-${item.id}`,
+      type: 'situation',
+      weekNumber: item.weekNumber,
+      promptVi: `Khi đối phương nói: “${item.partnerLine}”, câu phản hồi nào tự nhiên và khớp ngữ cảnh nhất?`,
+      promptEn: `When someone says: “${item.partnerLine}”, which reply is the most natural response?`,
+      audioText: item.partnerLine,
+      options: seededShuffle([item.bestReply, ...distractors], attemptSeed + seedStep * 67),
+      correctAnswer: item.bestReply,
+      explanationVi: `Tuần ${item.weekNumber}: Câu hỏi “${item.partnerLine}”${item.partnerVi ? ` (${item.partnerVi})` : ''} → Phản hồi chuẩn: “${item.bestReply}”`,
+      explanationEn: `Week ${item.weekNumber}: Natural response to “${item.partnerLine}” → “${item.bestReply}”`,
+    });
+  }
+
+  // -------------------------------------------------------------------------
+  // SECTION 4: Vocabulary in Context (fill remainder up to 12 questions)
+  // -------------------------------------------------------------------------
+  const targetVocabCount = Math.max(
+    3,
+    CHECKPOINT_QUESTION_COUNT -
+      pickedListening.length -
+      patternQuestions.length -
+      situationQuestions.length
+  );
+  const vocabQuestions: CheckpointQuestion[] = [];
+  const usedVocabWeeks = new Set<number>();
+
+  for (const v of seededShuffle(allVocab, attemptSeed + 505)) {
+    if (vocabQuestions.length >= targetVocabCount) break;
+    const key = v.word.toLowerCase();
+    if (usedWords.has(key)) continue;
+    if (usedVocabWeeks.has(v.weekNumber) && allVocab.length > 24) continue;
+
+    const distractors = pickDistinctDistractors(
+      allMeaningPool,
+      new Set([v.meaningVi.trim().toLowerCase()]),
+      3,
+      attemptSeed + seedStep * 179
+    );
+    seedStep += 1;
+    if (distractors.length < 3) continue;
+
+    usedWords.add(key);
+    usedVocabWeeks.add(v.weekNumber);
+
+    vocabQuestions.push({
+      id: `${milestone.id}-vc-${v.lessonId}-${seedStep}`,
+      type: 'vocab',
       weekNumber: v.weekNumber,
       promptVi: `Trong câu “${v.exampleEn}”, từ/cụm “${v.word}” (${v.ipa}) có nghĩa là gì?`,
       promptEn: `In “${v.exampleEn}”, what does “${v.word}” (${v.ipa}) mean?`,
-      options,
-      correctAnswer: v.meaningVi,
+      options: seededShuffle([v.meaningVi.trim(), ...distractors], attemptSeed + seedStep * 73),
+      correctAnswer: v.meaningVi.trim(),
       explanationVi: `Tuần ${v.weekNumber}: “${v.word}” = ${v.meaningVi}${v.exampleVi ? ` · Dịch câu: ${v.exampleVi}` : ''}`,
       explanationEn: `Week ${v.weekNumber}: “${v.word}” = ${v.meaningVi}`,
     });
   }
 
-  return [...pickedListening, ...readingQuestions].slice(0, 10);
+  return [
+    ...pickedListening,
+    ...vocabQuestions,
+    ...patternQuestions,
+    ...situationQuestions,
+  ].slice(0, CHECKPOINT_QUESTION_COUNT);
 }

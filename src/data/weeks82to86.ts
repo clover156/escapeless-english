@@ -308,8 +308,13 @@ const WEEK_82 = buildWeekLessons({
       ],
       patterns: [
         {
-          en: 'because (nguyên nhân) · so (kết quả) · although / however (tương phản)',
-          vi: 'Nối nhân quả & tương phản',
+          template: 'because (reason) · so (result) · although / however (contrast)',
+          en: 'Although the café was crowded, we stayed because the coffee was great.',
+          vi: 'Dù quán cà phê khá đông, bọn mình vẫn ở lại vì cà phê rất ngon.',
+          note: {
+            vi: 'Nối nhân quả & tương phản: because (nguyên nhân) · so (kết quả) · although / however (tương phản — không dùng chung với "but").',
+            en: 'Connect cause (because), result (so), and contrast (although / however) without doubling "but".',
+          },
         },
       ],
       pronunciation: [
@@ -1870,8 +1875,13 @@ const WEEK_86 = buildWeekLessons({
       ],
       patterns: [
         {
-          en: 'Trả lời trực tiếp + 1 lý do hoặc chi tiết phụ (because / so / if / who).',
-          vi: 'Direct answer + 1 reason or detail.',
+          template: 'Direct answer + 1 reason or detail (because / so / if / who)',
+          en: 'I definitely want to keep practicing English because it opens up new opportunities.',
+          vi: 'Mình chắc chắn muốn tiếp tục luyện tiếng Anh vì nó mở ra nhiều cơ hội mới.',
+          note: {
+            vi: 'Công thức trả lời phỏng vấn A2: Trả lời trực tiếp + 1 lý do hoặc chi tiết phụ (because / so / if / who).',
+            en: 'Give a direct answer followed by one concrete reason or detail.',
+          },
         },
       ],
       pronunciation: [

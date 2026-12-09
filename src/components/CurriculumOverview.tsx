@@ -149,11 +149,11 @@ export const CurriculumOverview: React.FC<CurriculumOverviewProps> = ({
     setSelectedWeek(clamped);
     onEnsureWeekLoaded?.(clamped);
     if (scrollToDays) {
-      window.setTimeout(() => {
+      window.requestAnimationFrame(() => {
         document
           .getElementById('week-days-panel')
-          ?.scrollIntoView({ behavior: 'smooth', block: 'start' });
-      }, 80);
+          ?.scrollIntoView({ behavior: 'auto', block: 'start' });
+      });
     }
   };
 

@@ -10,7 +10,7 @@
 @layer base {
   html {
     font-family: var(--font-sans);
-    scroll-behavior: smooth;
+    scroll-behavior: auto;
     line-height: 1.6;
   }
 

@@ -1015,6 +1015,7 @@ export interface CoachingRequestRecord {
   adminNote: string;
   createdAt: Date | null;
   updatedAt: Date | null;
+  source?: 'firestore' | 'server';
 }
 
 const VALID_COACHING_STATUSES: CoachingRequestStatus[] = [
@@ -1039,7 +1040,7 @@ export async function submitCoachingRequestCloud(params: {
 }): Promise<string> {
   const safeName = params.learnerName.trim().slice(0, 100) || 'Learner';
   const safeContact = params.contact.trim().slice(0, 160);
-  const safeSchedule = params.schedule.trim().slice(0, 100) || 'Cuối tuần linh hoạt';
+  const safeSchedule = params.schedule.trim().slice(0, 100) || 'Linh hoạt (Admin gợi ý giờ)';
   const safeNotes = params.trickySounds.trim().slice(0, 500);
   const safeCount = clampCompletedCount(params.completedCount);
   const safeLang = sanitizeLanguage(params.languageMode);
@@ -1068,10 +1069,47 @@ export async function submitCoachingRequestCloud(params: {
 }
 
 /**
- * Admin-only: fetches the latest 1-on-1 coaching booking requests sorted newest first.
+ * Frictionless direct 1-on-1 booking submission (works without Google Sign-In
+ * and as an automatic resilient fallback if Firestore rules haven't been published yet).
+ */
+export async function submitCoachingRequestDirect(params: {
+  uid?: string | null;
+  learnerName: string;
+  contact: string;
+  schedule: string;
+  trickySounds: string;
+  completedCount: number;
+  languageMode: LanguageMode;
+}): Promise<string> {
+  const res = await fetch('/api/coaching-requests', {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify({
+      uid: params.uid || 'guest',
+      learnerName: params.learnerName.trim().slice(0, 100),
+      contact: params.contact.trim().slice(0, 160),
+      schedule: params.schedule.trim().slice(0, 100),
+      trickySounds: params.trickySounds.trim().slice(0, 500),
+      completedCount: clampCompletedCount(params.completedCount),
+      languageMode: sanitizeLanguage(params.languageMode),
+    }),
+  });
+  const data = (await res.json().catch(() => ({}))) as { id?: string; error?: string };
+  if (!res.ok) {
+    throw new Error(data.error || 'Could not submit request.');
+  }
+  return data.id || `srv_${Date.now()}`;
+}
+
+/**
+ * Admin-only: fetches the latest 1-on-1 coaching booking requests from both Firestore
+ * and the direct server inbox, merged newest-first.
  */
 export async function fetchCoachingRequestsAdmin(maxRows = 100): Promise<CoachingRequestRecord[]> {
   const safeLimit = Math.max(1, Math.min(200, Math.round(maxRows)));
+  const merged: CoachingRequestRecord[] = [];
+
+  // 1. Firestore bookings (signed-in learners)
   try {
     const q = query(
       collection(db, 'coachingRequests'),
@@ -1079,10 +1117,10 @@ export async function fetchCoachingRequestsAdmin(maxRows = 100): Promise<Coachin
       limit(safeLimit)
     );
     const snap = await getDocs(q);
-    return snap.docs.map((docSnap) => {
+    for (const docSnap of snap.docs) {
       const d = docSnap.data();
       const rawStatus = typeof d.status === 'string' ? d.status : 'pending';
-      return {
+      merged.push({
         id: docSnap.id,
         userId: typeof d.userId === 'string' ? d.userId : '',
         learnerName: typeof d.learnerName === 'string' ? d.learnerName : 'Học viên',
@@ -1097,11 +1135,69 @@ export async function fetchCoachingRequestsAdmin(maxRows = 100): Promise<Coachin
         adminNote: typeof d.adminNote === 'string' ? d.adminNote : '',
         createdAt: toSafeDate(d.createdAt),
         updatedAt: toSafeDate(d.updatedAt),
-      };
-    });
-  } catch (error) {
-    handleFirestoreError(error, OperationType.LIST, 'coachingRequests');
+        source: 'firestore',
+      });
+    }
+  } catch {
+    // Firestore rules for /coachingRequests may not be published yet; server inbox still loads below
   }
+
+  // 2. Direct server inbox bookings (guest + fallback submissions)
+  try {
+    const currentUser = auth.currentUser;
+    if (currentUser) {
+      const token = await currentUser.getIdToken();
+      const res = await fetch('/api/admin/coaching-requests', {
+        headers: { Authorization: `Bearer ${token}` },
+      });
+      if (res.ok) {
+        const data = (await res.json()) as {
+          items?: Array<{
+            id: string;
+            userId?: string;
+            learnerName?: string;
+            contact?: string;
+            schedule?: string;
+            trickySounds?: string;
+            completedCount?: number;
+            languageMode?: LanguageMode;
+            status?: string;
+            adminNote?: string;
+            createdAtMs?: number;
+            updatedAtMs?: number;
+          }>;
+        };
+        for (const item of data.items || []) {
+          const rawStatus = typeof item.status === 'string' ? item.status : 'pending';
+          merged.push({
+            id: item.id,
+            userId: item.userId || 'guest',
+            learnerName: item.learnerName || 'Học viên',
+            contact: item.contact || '',
+            schedule: item.schedule || '',
+            trickySounds: item.trickySounds || '',
+            completedCount: typeof item.completedCount === 'number' ? item.completedCount : 0,
+            languageMode:
+              item.languageMode && ALLOWED_LANGS.includes(item.languageMode)
+                ? item.languageMode
+                : 'bilingual',
+            status: VALID_COACHING_STATUSES.includes(rawStatus as CoachingRequestStatus)
+              ? (rawStatus as CoachingRequestStatus)
+              : 'pending',
+            adminNote: item.adminNote || '',
+            createdAt: typeof item.createdAtMs === 'number' ? new Date(item.createdAtMs) : null,
+            updatedAt: typeof item.updatedAtMs === 'number' ? new Date(item.updatedAtMs) : null,
+            source: 'server',
+          });
+        }
+      }
+    }
+  } catch {
+    // Non-blocking
+  }
+
+  merged.sort((a, b) => (b.createdAt?.getTime() || 0) - (a.createdAt?.getTime() || 0));
+  return merged.slice(0, safeLimit);
 }
 
 /**
@@ -1114,6 +1210,28 @@ export async function updateCoachingRequestStatusAdmin(params: {
 }): Promise<void> {
   const safeStatus = VALID_COACHING_STATUSES.includes(params.status) ? params.status : 'pending';
   const safeNote = (params.adminNote ?? '').trim().slice(0, 500);
+
+  if (params.requestId.startsWith('srv_')) {
+    const currentUser = auth.currentUser;
+    if (!currentUser) throw new Error('Sign in required.');
+    const token = await currentUser.getIdToken();
+    const res = await fetch(
+      `/api/admin/coaching-requests/${encodeURIComponent(params.requestId)}`,
+      {
+        method: 'PATCH',
+        headers: {
+          'Content-Type': 'application/json',
+          Authorization: `Bearer ${token}`,
+        },
+        body: JSON.stringify({ status: safeStatus, adminNote: safeNote }),
+      }
+    );
+    if (!res.ok) {
+      throw new Error('Could not update coaching request status.');
+    }
+    return;
+  }
+
   const reqPath = `coachingRequests/${params.requestId}`;
   try {
     await updateDoc(doc(db, 'coachingRequests', params.requestId), {

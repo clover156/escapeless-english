@@ -10,6 +10,10 @@ import {
   SpeedDrillItem,
   VocabItem,
 } from '../types/curriculum';
+import {
+  cleanPatternExampleVi,
+  instantiatePatternTemplate,
+} from '../utils/speechText';
 
 type VocabInput =
   | VocabItem
@@ -116,13 +120,22 @@ function normalizeVocab(item: VocabInput): VocabItem {
 
 function normalizePattern(item: PatternInput): SentencePattern {
   if ('template' in item && 'exampleEn' in item) {
-    return item;
+    const hasBrackets = /[\[\]]/.test(item.exampleEn);
+    return hasBrackets
+      ? {
+          ...item,
+          exampleEn: instantiatePatternTemplate(item.exampleEn),
+          exampleVi: cleanPatternExampleVi(item.exampleVi),
+        }
+      : item;
   }
   const compact = item as { en: string; vi: string; note?: BilingualText; template?: string };
+  const template = compact.template || compact.en;
+  const hasBrackets = /[\[\]]/.test(compact.en);
   return {
-    template: compact.template || compact.en,
-    exampleEn: compact.en,
-    exampleVi: compact.vi,
+    template,
+    exampleEn: hasBrackets ? instantiatePatternTemplate(compact.en) : compact.en,
+    exampleVi: hasBrackets ? cleanPatternExampleVi(compact.vi) : compact.vi,
     note: compact.note || {
       vi: 'Nghe mẫu, nhại theo đúng nhịp rồi thay thông tin thật của bạn vào nhé.',
       en: 'Listen, shadow the rhythm, and swap in your own real-life details.',
@@ -132,10 +145,13 @@ function normalizePattern(item: PatternInput): SentencePattern {
 
 function extractPracticeWords(example: string, fallback: string): string[] {
   const cleaned = example
-    .replace(/\/[^/]+\//g, ' ')
+    // First convert rhythm pause markers "//" into clean separators before stripping IPA /.../
+    .replace(/\s*\/\/\s*/g, ' · ')
+    // Only strip actual IPA/phoneme slashes (no spaces inside, <= 18 chars)
+    .replace(/\/[^/\s]{1,18}\//g, ' ')
     .split(/[·,|;]/)
     .map((s) => s.trim())
-    .filter((s) => s.length > 0 && s.length <= 42);
+    .filter((s) => s.length > 0 && s.length <= 48 && /[a-zA-Z]/.test(s));
   if (cleaned.length > 0) return cleaned.slice(0, 4);
   return [fallback];
 }

@@ -2048,8 +2048,13 @@ const WEEK_56 = buildWeekLessons({
       ],
       patterns: [
         {
-          en: 'Used to (xưa) · Was/Were + V-ing (đang) · Have + V3 (kinh nghiệm / tiến độ / thời gian).',
-          vi: 'Used to (xưa) · Was/Were + V-ing (đang) · Have + V3 (trải nghiệm / tiến độ / thời gian).',
+          template: 'Used to (past habit) · Was/Were + V-ing (in progress) · Have + V3 (experience)',
+          en: "I used to commute by bus, and I've lived here for three years now.",
+          vi: 'Ngày xưa mình hay đi làm bằng xe buýt, còn giờ mình đã sống ở đây được ba năm rồi.',
+          note: {
+            vi: 'Phân biệt nhanh: Used to (thói quen xưa) · Was/Were + V-ing (đang diễn ra) · Have + V3 (trải nghiệm / tiến độ / thời gian).',
+            en: 'Switch cleanly between past habits (used to), actions in progress (was/were + V-ing), and life experience (have + V3).',
+          },
         },
       ],
       pronunciation: [

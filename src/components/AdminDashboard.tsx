@@ -15,7 +15,6 @@ import {
   Trash2,
   BookMarked,
   CalendarClock,
-  Mail,
   Copy,
   Check,
 } from 'lucide-react';
@@ -640,14 +639,6 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({ adminEmail, lang
             <div className="space-y-3">
               {filteredCoachingRequests.map((req) => {
                 const st = COACHING_STATUS_STYLES[req.status];
-                const isEmailContact = req.contact.includes('@');
-                const replyHref = isEmailContact
-                  ? `mailto:${encodeURIComponent(req.contact)}?subject=${encodeURIComponent(
-                      `[Escapeless English] Xác nhận lịch kèm 1-on-1 cho ${req.learnerName}`
-                    )}&body=${encodeURIComponent(
-                      `Chào ${req.learnerName},\n\nCảm ơn bạn đã đăng ký buổi kèm 1-on-1 cuối tuần (${req.schedule}). Mình đã nhận thông tin và muốn xác nhận giờ học cụ thể với bạn nhé!\n\nThân mến,\nEscapeless English`
-                    )}`
-                  : null;
 
                 return (
                   <div
@@ -693,16 +684,6 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({ adminEmail, lang
                           <span>{formatDateTime(req.createdAt)}</span>
                         </div>
                       </div>
-
-                      {replyHref && (
-                        <a
-                          href={replyHref}
-                          className="inline-flex items-center gap-1.5 px-3.5 py-2 text-xs font-semibold text-white bg-[#10A37F] hover:bg-[#0D8A6B] rounded-xl transition-colors whitespace-nowrap"
-                        >
-                          <Mail className="w-3.5 h-3.5" />
-                          <span>{languageMode === 'en' ? 'Reply via Email' : 'Trả lời Email'}</span>
-                        </a>
-                      )}
                     </div>
 
                     <div className="grid grid-cols-1 md:grid-cols-2 gap-3 text-xs">
