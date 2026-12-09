@@ -170,6 +170,62 @@ service cloud.firestore {
         && data.updatedAt == request.time;
     }
 
+    function isValidCoachingRequest(data) {
+      return data.keys().hasAll([
+          'userId',
+          'learnerName',
+          'contact',
+          'schedule',
+          'trickySounds',
+          'completedCount',
+          'languageMode',
+          'status',
+          'createdAt',
+          'updatedAt'
+        ])
+        && data.keys().hasOnly([
+          'userId',
+          'learnerName',
+          'contact',
+          'schedule',
+          'trickySounds',
+          'completedCount',
+          'languageMode',
+          'status',
+          'adminNote',
+          'createdAt',
+          'updatedAt'
+        ])
+        && data.userId is string
+        && isValidId(data.userId)
+        && data.learnerName is string
+        && data.learnerName.size() >= 1
+        && data.learnerName.size() <= 100
+        && data.contact is string
+        && data.contact.size() >= 3
+        && data.contact.size() <= 160
+        && data.schedule is string
+        && data.schedule.size() >= 1
+        && data.schedule.size() <= 100
+        && data.trickySounds is string
+        && data.trickySounds.size() <= 500
+        && data.completedCount is int
+        && data.completedCount >= 0
+        && data.completedCount <= 4200
+        && data.languageMode is string
+        && data.languageMode.size() <= 20
+        && data.languageMode in ['bilingual', 'vi', 'en']
+        && data.status is string
+        && data.status.size() <= 20
+        && data.status in ['pending', 'contacted', 'scheduled', 'archived']
+        && (!('adminNote' in data) || (
+          data.adminNote is string
+          && data.adminNote.size() <= 500
+        ))
+        && data.createdAt is timestamp
+        && data.updatedAt is timestamp;
+    }
+
     // Collection: /admins/{adminId} (Server/Console-managed only; client cannot escalate)
     match /admins/{adminId} {
       allow get: if isOwner(adminId) && isValidId(adminId);
@@ -389,6 +445,38 @@ service cloud.firestore {
 
         allow delete: if false;
       }
+    }
+
+    // Collection: /coachingRequests/{requestId}
+    // 1-on-1 live coaching booking inbox: verified learners create own requests,
+    // verified admins read and update status/adminNote.
+    match /coachingRequests/{requestId} {
+      allow get: if isValidId(requestId) && (
+        isAdmin()
+        || (isSignedIn() && resource.data.userId == request.auth.uid)
+      );
+
+      allow list: if isAdmin()
+        || (isSignedIn() && resource.data.userId == request.auth.uid);
+
+      allow create: if isVerifiedUser()
+        && isValidId(requestId)
+        && isValidCoachingRequest(incoming())
+        && incoming().userId == request.auth.uid
+        && incoming().status == 'pending'
+        && !('adminNote' in incoming())
+        && incoming().createdAt == request.time
+        && incoming().updatedAt == request.time;
+
+      allow update: if isAdmin()
+        && isValidId(requestId)
+        && isValidCoachingRequest(incoming())
+        && incoming().userId == existing().userId
+        && incoming().createdAt == existing().createdAt
+        && incoming().updatedAt == request.time
+        && incoming().diff(existing()).affectedKeys().hasOnly(['status', 'adminNote', 'updatedAt']);
+
+      allow delete: if false;
     }
   }
 }

@@ -999,3 +999,130 @@ export async function saveLearningStateCloud(
     // Non-blocking: localStorage keeps all changes safely on device
   }
 }
+
+export type CoachingRequestStatus = 'pending' | 'contacted' | 'scheduled' | 'archived';
+
+export interface CoachingRequestRecord {
+  id: string;
+  userId: string;
+  learnerName: string;
+  contact: string;
+  schedule: string;
+  trickySounds: string;
+  completedCount: number;
+  languageMode: LanguageMode;
+  status: CoachingRequestStatus;
+  adminNote: string;
+  createdAt: Date | null;
+  updatedAt: Date | null;
+}
+
+const VALID_COACHING_STATUSES: CoachingRequestStatus[] = [
+  'pending',
+  'contacted',
+  'scheduled',
+  'archived',
+];
+
+/**
+ * Saves a verified learner's 1-on-1 coaching request into /coachingRequests/{requestId}
+ * so Admin sees it immediately in the Admin Dashboard inbox.
+ */
+export async function submitCoachingRequestCloud(params: {
+  uid: string;
+  learnerName: string;
+  contact: string;
+  schedule: string;
+  trickySounds: string;
+  completedCount: number;
+  languageMode: LanguageMode;
+}): Promise<string> {
+  const safeName = params.learnerName.trim().slice(0, 100) || 'Learner';
+  const safeContact = params.contact.trim().slice(0, 160);
+  const safeSchedule = params.schedule.trim().slice(0, 100) || 'Cuối tuần linh hoạt';
+  const safeNotes = params.trickySounds.trim().slice(0, 500);
+  const safeCount = clampCompletedCount(params.completedCount);
+  const safeLang = sanitizeLanguage(params.languageMode);
+
+  const randomPart = Math.random().toString(36).slice(2, 10);
+  const requestId = `req_${Date.now()}_${randomPart}`;
+  const reqPath = `coachingRequests/${requestId}`;
+
+  try {
+    await setDoc(doc(db, 'coachingRequests', requestId), {
+      userId: params.uid,
+      learnerName: safeName,
+      contact: safeContact,
+      schedule: safeSchedule,
+      trickySounds: safeNotes,
+      completedCount: safeCount,
+      languageMode: safeLang,
+      status: 'pending',
+      createdAt: serverTimestamp(),
+      updatedAt: serverTimestamp(),
+    });
+    return requestId;
+  } catch (error) {
+    handleFirestoreError(error, OperationType.CREATE, reqPath);
+  }
+}
+
+/**
+ * Admin-only: fetches the latest 1-on-1 coaching booking requests sorted newest first.
+ */
+export async function fetchCoachingRequestsAdmin(maxRows = 100): Promise<CoachingRequestRecord[]> {
+  const safeLimit = Math.max(1, Math.min(200, Math.round(maxRows)));
+  try {
+    const q = query(
+      collection(db, 'coachingRequests'),
+      orderBy('createdAt', 'desc'),
+      limit(safeLimit)
+    );
+    const snap = await getDocs(q);
+    return snap.docs.map((docSnap) => {
+      const d = docSnap.data();
+      const rawStatus = typeof d.status === 'string' ? d.status : 'pending';
+      return {
+        id: docSnap.id,
+        userId: typeof d.userId === 'string' ? d.userId : '',
+        learnerName: typeof d.learnerName === 'string' ? d.learnerName : 'Học viên',
+        contact: typeof d.contact === 'string' ? d.contact : '',
+        schedule: typeof d.schedule === 'string' ? d.schedule : '',
+        trickySounds: typeof d.trickySounds === 'string' ? d.trickySounds : '',
+        completedCount: typeof d.completedCount === 'number' ? d.completedCount : 0,
+        languageMode: ALLOWED_LANGS.includes(d.languageMode) ? d.languageMode : 'bilingual',
+        status: VALID_COACHING_STATUSES.includes(rawStatus as CoachingRequestStatus)
+          ? (rawStatus as CoachingRequestStatus)
+          : 'pending',
+        adminNote: typeof d.adminNote === 'string' ? d.adminNote : '',
+        createdAt: toSafeDate(d.createdAt),
+        updatedAt: toSafeDate(d.updatedAt),
+      };
+    });
+  } catch (error) {
+    handleFirestoreError(error, OperationType.LIST, 'coachingRequests');
+  }
+}
+
+/**
+ * Admin-only: updates a 1-on-1 coaching request status and optional internal note.
+ */
+export async function updateCoachingRequestStatusAdmin(params: {
+  requestId: string;
+  status: CoachingRequestStatus;
+  adminNote?: string;
+}): Promise<void> {
+  const safeStatus = VALID_COACHING_STATUSES.includes(params.status) ? params.status : 'pending';
+  const safeNote = (params.adminNote ?? '').trim().slice(0, 500);
+  const reqPath = `coachingRequests/${params.requestId}`;
+  try {
+    await updateDoc(doc(db, 'coachingRequests', params.requestId), {
+      status: safeStatus,
+      adminNote: safeNote,
+      updatedAt: serverTimestamp(),
+    });
+  } catch (error) {
+    handleFirestoreError(error, OperationType.UPDATE, reqPath);
+  }
+}
+

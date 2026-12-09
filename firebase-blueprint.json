@@ -50,7 +50,7 @@
         },
         "placementScore": {
           "type": "integer",
-          "description": "Placement test score out of 8 (0 to 8)."
+          "description": "Placement test score out of 12 (0 to 12)."
         },
         "createdAt": {
           "type": "string",
@@ -163,6 +163,83 @@
         }
       },
       "required": ["email"]
+    },
+    "CoachingRequest": {
+      "title": "CoachingRequest",
+      "description": "Learner booking request for a 1-on-1 weekend speaking and pronunciation coaching session.",
+      "type": "object",
+      "properties": {
+        "userId": {
+          "type": "string",
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$",
+          "description": "Firebase Auth UID of the learner submitting the request."
+        },
+        "learnerName": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 100,
+          "description": "Learner display or preferred name."
+        },
+        "contact": {
+          "type": "string",
+          "minLength": 3,
+          "maxLength": 160,
+          "description": "Email, Zalo, or phone number where Admin can reply."
+        },
+        "schedule": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 100,
+          "description": "Preferred weekend time slot."
+        },
+        "trickySounds": {
+          "type": "string",
+          "maxLength": 500,
+          "description": "Sounds, speaking goals, or lesson notes requested by the learner."
+        },
+        "completedCount": {
+          "type": "integer",
+          "description": "Number of completed lessons at time of booking (0 to 4200)."
+        },
+        "languageMode": {
+          "type": "string",
+          "enum": ["bilingual", "vi", "en"],
+          "description": "Preferred communication language."
+        },
+        "status": {
+          "type": "string",
+          "enum": ["pending", "contacted", "scheduled", "archived"],
+          "description": "Admin workflow status for this booking request."
+        },
+        "adminNote": {
+          "type": "string",
+          "maxLength": 500,
+          "description": "Optional internal note recorded by Admin."
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Server timestamp when the request was submitted."
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Server timestamp when the request was last updated."
+        }
+      },
+      "required": [
+        "userId",
+        "learnerName",
+        "contact",
+        "schedule",
+        "trickySounds",
+        "completedCount",
+        "languageMode",
+        "status",
+        "createdAt",
+        "updatedAt"
+      ]
     }
   },
   "firestore": {
@@ -181,6 +258,10 @@
     "/admins/{adminId}": {
       "schema": { "$ref": "#/entities/AdminRecord" },
       "description": "Read-only admin registry managed strictly via Firebase Console."
+    },
+    "/coachingRequests/{requestId}": {
+      "schema": { "$ref": "#/entities/CoachingRequest" },
+      "description": "1-on-1 live coaching booking requests created by verified learners and managed by verified admins."
     }
   }
 }

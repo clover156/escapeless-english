@@ -100,6 +100,30 @@ export const CHECKPOINT_MILESTONES: CheckpointMilestone[] = [
     subtitleVi: 'Hoàn thành chặng B1 → B2 · Lập luận, thuyết trình & phản biện',
     subtitleEn: 'Complete B1 → B2 · Persuasion, presentations & nuanced debate',
   },
+  {
+    id: 'cp-c1',
+    code: 'CEFR C1',
+    weekNumber: 421,
+    weekStart: 287,
+    weekEnd: 421,
+    stageId: 'b2-c1',
+    titleVi: 'Checkpoint C1 · Tuần 421',
+    titleEn: 'C1 Checkpoint · Week 421',
+    subtitleVi: 'Hoàn thành chặng B2 → C1 · Sắc thái tự nhiên, điều hành & học thuật nâng cao',
+    subtitleEn: 'Complete B2 → C1 · Advanced nuance, executive leadership & academic fluency',
+  },
+  {
+    id: 'cp-c2',
+    code: 'CEFR C2',
+    weekNumber: 596,
+    weekStart: 422,
+    weekEnd: 596,
+    stageId: 'c1-c2',
+    titleVi: 'Tốt nghiệp CEFR C2 · Tuần 596',
+    titleEn: 'CEFR C2 Graduation · Week 596',
+    subtitleVi: 'Hoàn thành trọn lộ trình 596 tuần · Làm chủ ngôn ngữ ngang tầm bản xứ',
+    subtitleEn: 'Complete all 596 weeks · Near-native precision across every domain',
+  },
 ];
 
 function deterministicShuffle<T>(arr: T[], seed: number): T[] {

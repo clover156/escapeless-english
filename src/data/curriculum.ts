@@ -4,7 +4,7 @@ import { WEEK_1_LESSONS } from './week1';
 
 export { CEFR_STAGES, WEEK_SYLLABUS, WEEK_1_LESSONS };
 
-export type StageChunkId = 'a0-a1' | 'a1-a2' | 'a2-b1' | 'b1-b2';
+export type StageChunkId = 'a0-a1' | 'a1-a2' | 'a2-b1' | 'b1-b2' | 'b2-c1' | 'c1-c2';
 
 export const PUBLISHED_WEEK_COUNT = WEEK_SYLLABUS.filter((w) => w.status === 'published').length;
 export const TOTAL_PUBLISHED_LESSONS = PUBLISHED_WEEK_COUNT * 7;
@@ -47,7 +47,9 @@ export function getStageForWeek(weekNumber: number): StageChunkId {
   if (weekNumber <= 36) return 'a0-a1';
   if (weekNumber <= 86) return 'a1-a2';
   if (weekNumber <= 176) return 'a2-b1';
-  return 'b1-b2';
+  if (weekNumber <= 286) return 'b1-b2';
+  if (weekNumber <= 421) return 'b2-c1';
+  return 'c1-c2';
 }
 
 export function getStageForLessonId(lessonId: string): StageChunkId {
@@ -97,8 +99,14 @@ export async function loadStageLessons(stageId: StageChunkId): Promise<LessonDay
         mod = await import('./stages/stageA2B1');
         break;
       case 'b1-b2':
-      default:
         mod = await import('./stages/stageB1B2');
+        break;
+      case 'b2-c1':
+        mod = await import('./stages/stageB2C1');
+        break;
+      case 'c1-c2':
+      default:
+        mod = await import('./stages/stageC1C2');
         break;
     }
     stageCache.set(stageId, mod.STAGE_LESSONS);
@@ -148,7 +156,7 @@ export function getCachedLessonsForWeek(weekNumber: number): LessonDay[] {
 export function getCachedAllLessons(): LessonDay[] {
   if (stageCache.size === 0) return WEEK_1_LESSONS;
   const all: LessonDay[] = [];
-  for (const id of ['a0-a1', 'a1-a2', 'a2-b1', 'b1-b2'] as StageChunkId[]) {
+  for (const id of ['a0-a1', 'a1-a2', 'a2-b1', 'b1-b2', 'b2-c1', 'c1-c2'] as StageChunkId[]) {
     const list = stageCache.get(id);
     if (list) all.push(...list);
   }

@@ -1,5 +1,5 @@
 import React, { useMemo, useState } from 'react';
-import { Check, Coffee, Copy, Heart, Shuffle, X } from 'lucide-react';
+import { Check, Coffee, Copy, Shuffle, X } from 'lucide-react';
 import { LanguageMode } from '../types/curriculum';
 
 interface DonateModalProps {
@@ -71,8 +71,8 @@ const FUNNY_MEMOS: FunnyMemo[] = [
     previewEn: 'Thank you for the free app — stay happy always 💚',
   },
   {
-    bankText: 'Donate tuy tam chuc som tu tin phong van tieng Anh',
-    previewVi: 'Donate tùy tâm — chúc sớm tự tin phỏng vấn tiếng Anh ✨',
+    bankText: 'Moi ca phe chuc som tu tin phong van tieng Anh',
+    previewVi: 'Mời cà phê — chúc sớm tự tin phỏng vấn tiếng Anh ✨',
     previewEn: 'Wishing myself confidence for my next English interview ✨',
   },
   {
@@ -83,7 +83,7 @@ const FUNNY_MEMOS: FunnyMemo[] = [
 ];
 
 const QUICK_AMOUNTS = [
-  { value: 0, labelVi: 'Tùy tâm', labelEn: 'Any amount' },
+  { value: 0, labelVi: 'Nhập tự chọn', labelEn: 'Any amount' },
   { value: 15000, labelVi: '15k · Trà đá', labelEn: '15k · Iced Tea' },
   { value: 30000, labelVi: '30k · Cà phê', labelEn: '30k · Coffee' },
   { value: 50000, labelVi: '50k · Trà sữa', labelEn: '50k · Milk Tea' },
@@ -142,19 +142,19 @@ export const DonateModal: React.FC<DonateModalProps> = ({ isOpen, onClose, langu
       onClick={onClose}
     >
       <div
-        className="bg-white border border-slate-200 rounded-2xl max-w-lg w-full max-h-[92vh] overflow-y-auto shadow-xl my-auto"
+        className="bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-2xl max-w-lg w-full max-h-[92vh] overflow-y-auto shadow-xl my-auto"
         onClick={(e) => e.stopPropagation()}
       >
         {/* Header */}
-        <div className="px-5 py-4 border-b border-slate-200 flex items-start justify-between gap-3 bg-[#ECFDF5]/60">
+        <div className="px-5 py-4 border-b border-slate-200 dark:border-slate-800 flex items-start justify-between gap-3 bg-[#FFFBEB]/80 dark:bg-amber-950/30">
           <div className="space-y-1">
-            <div className="inline-flex items-center gap-1.5 text-xs font-semibold text-[#047857]">
-              <Heart className="w-3.5 h-3.5 fill-current text-[#10A37F]" />
+            <div className="inline-flex items-center gap-1.5 text-xs font-semibold text-[#92400E] dark:text-amber-300">
+              <Coffee className="w-3.5 h-3.5" />
               <span>
-                {languageMode === 'en' ? '100% Free Forever · Optional Support' : 'Web học miễn phí 100% · Ủng hộ tùy tâm'}
+                {languageMode === 'en' ? '100% Free Forever' : 'Web học miễn phí 100%'}
               </span>
             </div>
-            <h2 className="text-lg font-bold text-slate-900">
+            <h2 className="text-lg font-bold text-slate-900 dark:text-white">
               {languageMode === 'en' ? 'Buy the Creator a Coffee ☕' : 'Mời Admin ly cà phê tiếp sức ☕'}
             </h2>
           </div>
@@ -162,23 +162,23 @@ export const DonateModal: React.FC<DonateModalProps> = ({ isOpen, onClose, langu
             type="button"
             onClick={onClose}
             aria-label="Close"
-            className="p-1.5 text-slate-500 hover:text-slate-900 rounded-lg"
+            className="p-1.5 text-slate-500 dark:text-slate-400 hover:text-slate-900 dark:hover:text-white rounded-lg"
           >
             <X className="w-4 h-4" />
           </button>
         </div>
 
         <div className="p-5 space-y-5">
-          <p className="text-xs text-slate-600 leading-relaxed">
+          <p className="text-xs text-slate-600 dark:text-slate-300 leading-relaxed">
             {languageMode === 'en'
-              ? 'Escapeless English is completely free for everyone. If it helps you speak English more confidently each day, feel free to send any amount you like — or just generate a funny blessing note for fun!'
-              : 'Escapeless English hoàn toàn miễn phí cho mọi người tự học. Nếu web giúp bạn tự tin mở miệng nói tiếng Anh mỗi ngày, bạn có thể ủng hộ tùy tâm — bấm nút bên dưới để tạo lời chúc chuyển khoản siêu vui nhé!'}
+              ? 'Escapeless English is completely free for everyone. If it helps you speak English more confidently each day, feel free to buy me a coffee — or just generate a funny blessing note for fun!'
+              : 'Escapeless English hoàn toàn miễn phí cho mọi người tự học. Nếu web giúp bạn tự tin mở miệng nói tiếng Anh mỗi ngày, bạn có thể mời Admin ly cà phê — bấm nút bên dưới để tạo lời chúc chuyển khoản siêu vui nhé!'}
           </p>
 
           {/* Optional quick amount pills */}
           <div className="space-y-1.5">
-            <div className="text-xs font-semibold text-slate-700">
-              {languageMode === 'en' ? 'Amount (Optional):' : 'Số tiền (Tùy tâm):'}
+            <div className="text-xs font-semibold text-slate-700 dark:text-slate-200">
+              {languageMode === 'en' ? 'Choose a coffee treat (optional):' : 'Chọn ly nước mời (không bắt buộc):'}
             </div>
             <div className="grid grid-cols-2 sm:grid-cols-4 gap-2">
               {QUICK_AMOUNTS.map((opt) => (
@@ -192,7 +192,7 @@ export const DonateModal: React.FC<DonateModalProps> = ({ isOpen, onClose, langu
                   className={`px-2.5 py-2 text-xs font-semibold rounded-lg border transition-colors ${
                     amount === opt.value
                       ? 'bg-[#10A37F] border-[#10A37F] text-white'
-                      : 'bg-white border-slate-200 text-slate-700 hover:border-[#10A37F]'
+                      : 'bg-white dark:bg-slate-950 border-slate-200 dark:border-slate-700 text-slate-700 dark:text-slate-200 hover:border-[#10A37F]'
                   }`}
                 >
                   {languageMode === 'en' ? opt.labelEn : opt.labelVi}
@@ -202,9 +202,9 @@ export const DonateModal: React.FC<DonateModalProps> = ({ isOpen, onClose, langu
           </div>
 
           {/* Funny Random Transfer Memo Generator */}
-          <div className="bg-[#FFFBEB]/80 border border-[#FDE68A] rounded-xl p-3.5 space-y-2.5">
+          <div className="bg-[#FFFBEB]/80 dark:bg-amber-950/30 border border-[#FDE68A] dark:border-amber-800 rounded-xl p-3.5 space-y-2.5">
             <div className="flex items-center justify-between gap-2">
-              <span className="text-xs font-semibold text-[#B45309]">
+              <span className="text-xs font-semibold text-[#B45309] dark:text-amber-300">
                 {languageMode === 'en'
                   ? 'Lucky / Funny Transfer Note'
                   : 'Nội dung chuyển khoản / Lời chúc vui'}
@@ -212,7 +212,7 @@ export const DonateModal: React.FC<DonateModalProps> = ({ isOpen, onClose, langu
               <button
                 type="button"
                 onClick={handleRandomMemo}
-                className="inline-flex items-center gap-1 px-2.5 py-1 text-xs font-semibold text-[#047857] bg-white border border-[#A7F3D0] hover:bg-[#ECFDF5] rounded-lg transition-colors"
+                className="inline-flex items-center gap-1 px-2.5 py-1 text-xs font-semibold text-[#047857] dark:text-emerald-300 bg-white dark:bg-slate-900 border border-[#A7F3D0] dark:border-emerald-800 hover:bg-[#ECFDF5] dark:hover:bg-emerald-950/60 rounded-lg transition-colors"
               >
                 <Shuffle className="w-3.5 h-3.5" />
                 <span>{languageMode === 'en' ? 'Randomize' : 'Đổi câu vui'}</span>
@@ -220,7 +220,7 @@ export const DonateModal: React.FC<DonateModalProps> = ({ isOpen, onClose, langu
             </div>
 
             {!customMemo && (
-              <p className="text-xs font-medium text-slate-800">
+              <p className="text-xs font-medium text-slate-800 dark:text-slate-200">
                 “{languageMode === 'en' ? activeMemoObj.previewEn : activeMemoObj.previewVi}”
               </p>
             )}
@@ -235,17 +235,17 @@ export const DonateModal: React.FC<DonateModalProps> = ({ isOpen, onClose, langu
                 }}
                 placeholder={activeMemoObj.bankText}
                 maxLength={80}
-                className="w-full px-3 py-1.5 text-xs bg-white border border-slate-200 rounded-lg text-slate-800 placeholder:text-slate-500 focus:outline-none focus:border-[#10A37F]"
+                className="w-full px-3 py-1.5 text-xs bg-white dark:bg-slate-950 border border-slate-200 dark:border-slate-700 rounded-lg text-slate-800 dark:text-white placeholder:text-slate-500 dark:placeholder:text-slate-400 focus:outline-none focus:border-[#10A37F]"
               />
               <button
                 type="button"
                 onClick={() => handleCopy(effectiveBankMemo, 'memo')}
-                className="inline-flex items-center gap-1 px-2.5 py-1.5 text-xs font-semibold text-slate-700 bg-white border border-slate-200 hover:bg-slate-50 rounded-lg shrink-0"
+                className="inline-flex items-center gap-1 px-2.5 py-1.5 text-xs font-semibold text-slate-700 dark:text-slate-200 bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-700 hover:bg-slate-50 dark:hover:bg-slate-800 rounded-lg shrink-0"
               >
                 {copiedField === 'memo' ? (
                   <>
                     <Check className="w-3.5 h-3.5 text-[#10A37F]" />
-                    <span className="text-[#047857]">OK</span>
+                    <span className="text-[#047857] dark:text-emerald-400">OK</span>
                   </>
                 ) : (
                   <>
@@ -258,7 +258,7 @@ export const DonateModal: React.FC<DonateModalProps> = ({ isOpen, onClose, langu
           </div>
 
           {/* QR Code + Bank Details */}
-          <div className="grid grid-cols-1 sm:grid-cols-12 gap-4 items-center bg-slate-50 border border-slate-200 rounded-xl p-4">
+          <div className="grid grid-cols-1 sm:grid-cols-12 gap-4 items-center bg-slate-50 dark:bg-slate-950 border border-slate-200 dark:border-slate-800 rounded-xl p-4">
             <div className="sm:col-span-6 flex flex-col items-center">
               <img
                 src={qrFallback ? '/assets/donate-qr.jpg' : vietQrUrl}
@@ -266,7 +266,7 @@ export const DonateModal: React.FC<DonateModalProps> = ({ isOpen, onClose, langu
                 onError={() => setQrFallback(true)}
                 className="w-full max-w-[210px] rounded-xl border border-slate-200 bg-white shadow-xs"
               />
-              <span className="text-xs text-slate-500 mt-2 text-center">
+              <span className="text-xs text-slate-500 dark:text-slate-400 mt-2 text-center">
                 {languageMode === 'en'
                   ? 'Scan with any VN banking app (auto-fills note)'
                   : 'Quét bằng app ngân hàng (tự điền sẵn lời chúc)'}
@@ -275,30 +275,36 @@ export const DonateModal: React.FC<DonateModalProps> = ({ isOpen, onClose, langu
 
             <div className="sm:col-span-6 space-y-3 text-xs">
               <div className="space-y-0.5">
-                <div className="text-slate-500">{languageMode === 'en' ? 'Bank' : 'Ngân hàng'}</div>
-                <div className="font-bold text-slate-900">{BANK_NAME}</div>
+                <div className="text-slate-500 dark:text-slate-400">
+                  {languageMode === 'en' ? 'Bank' : 'Ngân hàng'}
+                </div>
+                <div className="font-bold text-slate-900 dark:text-white">{BANK_NAME}</div>
               </div>
 
               <div className="space-y-0.5">
-                <div className="text-slate-500">{languageMode === 'en' ? 'Account Holder' : 'Chủ tài khoản'}</div>
-                <div className="font-bold text-slate-900">{ACCOUNT_NAME}</div>
+                <div className="text-slate-500 dark:text-slate-400">
+                  {languageMode === 'en' ? 'Account Holder' : 'Chủ tài khoản'}
+                </div>
+                <div className="font-bold text-slate-900 dark:text-white">{ACCOUNT_NAME}</div>
               </div>
 
               <div className="space-y-1">
-                <div className="text-slate-500">{languageMode === 'en' ? 'Account Number' : 'Số tài khoản'}</div>
+                <div className="text-slate-500 dark:text-slate-400">
+                  {languageMode === 'en' ? 'Account Number' : 'Số tài khoản'}
+                </div>
                 <div className="flex items-center gap-2">
-                  <span className="font-mono text-sm font-bold text-[#047857] tracking-wide">
+                  <span className="font-mono text-sm font-bold text-[#047857] dark:text-emerald-400 tracking-wide">
                     {ACCOUNT_NO}
                   </span>
                   <button
                     type="button"
                     onClick={() => handleCopy(ACCOUNT_NO, 'account')}
-                    className="inline-flex items-center gap-1 px-2 py-1 text-xs font-semibold text-slate-700 bg-white border border-slate-200 hover:border-[#10A37F] rounded-md"
+                    className="inline-flex items-center gap-1 px-2 py-1 text-xs font-semibold text-slate-700 dark:text-slate-200 bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-700 hover:border-[#10A37F] rounded-md"
                   >
                     {copiedField === 'account' ? (
                       <>
                         <Check className="w-3 h-3 text-[#10A37F]" />
-                        <span className="text-[#047857]">
+                        <span className="text-[#047857] dark:text-emerald-400">
                           {languageMode === 'en' ? 'Copied' : 'Đã chép'}
                         </span>
                       </>
@@ -312,7 +318,7 @@ export const DonateModal: React.FC<DonateModalProps> = ({ isOpen, onClose, langu
                 </div>
               </div>
 
-              <div className="pt-2 border-t border-slate-200 text-slate-500 flex items-center gap-1.5">
+              <div className="pt-2 border-t border-slate-200 dark:border-slate-800 text-slate-500 dark:text-slate-400 flex items-center gap-1.5">
                 <Coffee className="w-3.5 h-3.5 text-[#10A37F] shrink-0" />
                 <span>
                   {languageMode === 'en'

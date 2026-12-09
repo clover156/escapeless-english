@@ -1,5 +1,5 @@
 import React, { useEffect, useRef, useState } from 'react';
-import { Mic, Square, Trash2, CheckCircle2, Loader2 } from 'lucide-react';
+import { Mic, Square, Trash2, CheckCircle2, Loader2, RefreshCw, WifiOff } from 'lucide-react';
 import { LanguageMode } from '../types/curriculum';
 import { auth, uploadDailyLessonRecording } from '../lib/firebase';
 import { stopSpeaking } from '../utils/speech';
@@ -11,7 +11,26 @@ interface VoiceRecorderProps {
   lessonId: string;
 }
 
-type SyncState = 'idle' | 'uploading' | 'saved' | 'error';
+type SyncState = 'idle' | 'uploading' | 'saved' | 'timeout' | 'error';
+
+const UPLOAD_TIMEOUT_MS = 30_000;
+
+function withTimeout<T>(promise: Promise<T>, ms: number): Promise<T> {
+  return new Promise<T>((resolve, reject) => {
+    const timer = window.setTimeout(() => {
+      reject(new Error('UPLOAD_TIMEOUT'));
+    }, ms);
+    promise
+      .then((val) => {
+        window.clearTimeout(timer);
+        resolve(val);
+      })
+      .catch((err) => {
+        window.clearTimeout(timer);
+        reject(err);
+      });
+  });
+}
 
 /**
  * Picks the most universally playable recording MIME type supported by the
@@ -56,17 +75,50 @@ export const VoiceRecorder: React.FC<VoiceRecorderProps> = ({
   const timerRef = useRef<number | null>(null);
   const secondsRef = useRef(0);
   const audioUrlRef = useRef<string | null>(null);
+  const lastBlobRef = useRef<Blob | null>(null);
+  const uploadRunIdRef = useRef(0);
 
   const releaseAudioUrl = () => {
     if (audioUrlRef.current) {
       URL.revokeObjectURL(audioUrlRef.current);
       audioUrlRef.current = null;
     }
+    lastBlobRef.current = null;
     setAudioUrl(null);
   };
 
+  const uploadRecordingBlob = (blob: Blob, durationSec: number) => {
+    const currentUser = auth.currentUser;
+    if (!currentUser || !currentUser.emailVerified || blob.size > 2 * 1024 * 1024) {
+      return;
+    }
+    const runId = ++uploadRunIdRef.current;
+    setSyncState('uploading');
+    withTimeout(
+      uploadDailyLessonRecording({
+        uid: currentUser.uid,
+        lessonId,
+        blob,
+        durationSec: Math.max(1, durationSec),
+      }),
+      UPLOAD_TIMEOUT_MS
+    )
+      .then(() => {
+        if (uploadRunIdRef.current === runId) setSyncState('saved');
+      })
+      .catch((err) => {
+        if (uploadRunIdRef.current !== runId) return;
+        if (err instanceof Error && err.message === 'UPLOAD_TIMEOUT') {
+          setSyncState('timeout');
+        } else {
+          setSyncState('error');
+        }
+      });
+  };
+
   useEffect(() => {
-    // Clear previous lesson recording
+    // Clear previous lesson recording and invalidate any in-flight upload
+    uploadRunIdRef.current += 1;
     stopRecording();
     releaseAudioUrl();
     setSeconds(0);
@@ -74,6 +126,7 @@ export const VoiceRecorder: React.FC<VoiceRecorderProps> = ({
     setErrorMsg(null);
     setSyncState('idle');
     return () => {
+      uploadRunIdRef.current += 1;
       if (timerRef.current) {
         window.clearInterval(timerRef.current);
         timerRef.current = null;
@@ -97,6 +150,7 @@ export const VoiceRecorder: React.FC<VoiceRecorderProps> = ({
   }, [lessonId]);
 
   const startRecording = async () => {
+    uploadRunIdRef.current += 1;
     setErrorMsg(null);
     setSyncState('idle');
     stopSpeaking();
@@ -164,20 +218,10 @@ export const VoiceRecorder: React.FC<VoiceRecorderProps> = ({
         if (audioUrlRef.current) URL.revokeObjectURL(audioUrlRef.current);
         const url = URL.createObjectURL(blob);
         audioUrlRef.current = url;
+        lastBlobRef.current = blob;
         setAudioUrl(url);
 
-        const currentUser = auth.currentUser;
-        if (currentUser && currentUser.emailVerified && blob.size <= 2 * 1024 * 1024) {
-          setSyncState('uploading');
-          uploadDailyLessonRecording({
-            uid: currentUser.uid,
-            lessonId,
-            blob,
-            durationSec: Math.max(1, secondsRef.current),
-          })
-            .then(() => setSyncState('saved'))
-            .catch(() => setSyncState('error'));
-        }
+        uploadRecordingBlob(blob, Math.max(1, secondsRef.current));
       };
 
       mediaRecorderRef.current = recorder;
@@ -227,10 +271,17 @@ export const VoiceRecorder: React.FC<VoiceRecorderProps> = ({
   };
 
   const clearRecording = () => {
+    uploadRunIdRef.current += 1;
     releaseAudioUrl();
     setSeconds(0);
     secondsRef.current = 0;
     setSyncState('idle');
+  };
+
+  const retryUpload = () => {
+    if (lastBlobRef.current) {
+      uploadRecordingBlob(lastBlobRef.current, Math.max(1, secondsRef.current));
+    }
   };
 
   const formatSec = (s: number) => {
@@ -240,15 +291,15 @@ export const VoiceRecorder: React.FC<VoiceRecorderProps> = ({
   };
 
   return (
-    <div className="bg-slate-50 border border-slate-200 rounded-lg p-5 space-y-4">
+    <div className="bg-slate-50 dark:bg-slate-900/70 border border-slate-200 dark:border-slate-800 rounded-xl p-5 space-y-4">
       <div className="space-y-1">
-        <div className="text-xs text-slate-500">
+        <div className="text-xs text-slate-500 dark:text-slate-400">
           {languageMode === 'en'
             ? 'Record & listen back · Today’s final take is saved to your account for comparison & coaching (no device storage used)'
             : 'Tự thu âm & nghe lại · Bản thu cuối mỗi ngày được lưu trên tài khoản để bạn đối chiếu và giảng viên hỗ trợ (không tốn bộ nhớ máy)'}
         </div>
-        <p className="text-base font-semibold text-slate-900">{promptEn}</p>
-        {languageMode !== 'en' && <p className="text-sm text-slate-600">{promptVi}</p>}
+        <p className="text-base font-semibold text-slate-900 dark:text-white">{promptEn}</p>
+        {languageMode !== 'en' && <p className="text-sm text-slate-600 dark:text-slate-300">{promptVi}</p>}
       </div>
 
       <div className="flex flex-wrap items-center gap-3">
@@ -286,7 +337,7 @@ export const VoiceRecorder: React.FC<VoiceRecorderProps> = ({
           <button
             type="button"
             onClick={clearRecording}
-            className="inline-flex items-center gap-1.5 px-3 py-2 text-xs font-medium text-slate-600 hover:text-slate-900 rounded-lg transition-colors whitespace-nowrap shrink-0"
+            className="inline-flex items-center gap-1.5 px-3 py-2 text-xs font-medium text-slate-600 dark:text-slate-300 hover:text-slate-900 dark:hover:text-white rounded-lg transition-colors whitespace-nowrap shrink-0"
           >
             <Trash2 className="w-3.5 h-3.5" />
             <span>{languageMode === 'en' ? 'Clear' : 'Xóa'}</span>
@@ -294,13 +345,17 @@ export const VoiceRecorder: React.FC<VoiceRecorderProps> = ({
         )}
 
         {syncState === 'uploading' && (
-          <span className="inline-flex items-center gap-1.5 text-xs text-slate-500">
+          <span className="inline-flex items-center gap-1.5 text-xs text-slate-500 dark:text-slate-400">
             <Loader2 className="w-3.5 h-3.5 animate-spin text-[#10A37F]" />
-            <span>{languageMode === 'en' ? 'Saving today’s take…' : 'Đang lưu bản thu hôm nay…'}</span>
+            <span>
+              {languageMode === 'en'
+                ? 'Sending recording (auto-timeout 30s)…'
+                : 'Đang gửi bản thu (tự ngắt sau 30 giây)…'}
+            </span>
           </span>
         )}
         {syncState === 'saved' && (
-          <span className="inline-flex items-center gap-1.5 text-xs font-medium text-[#047857]">
+          <span className="inline-flex items-center gap-1.5 text-xs font-medium text-[#047857] dark:text-emerald-400">
             <CheckCircle2 className="w-3.5 h-3.5" />
             <span>
               {languageMode === 'en'
@@ -310,7 +365,7 @@ export const VoiceRecorder: React.FC<VoiceRecorderProps> = ({
           </span>
         )}
         {syncState === 'error' && (
-          <span className="text-xs text-[#B45309]">
+          <span className="text-xs text-[#B45309] dark:text-amber-300">
             {languageMode === 'en'
               ? 'Recorded locally (cloud sync skipped — try a shorter clip under 60s)'
               : 'Đã thu trên máy (chưa đồng bộ được lên tài khoản — thử thu ngắn dưới 60 giây nhé)'}
@@ -318,8 +373,31 @@ export const VoiceRecorder: React.FC<VoiceRecorderProps> = ({
         )}
       </div>
 
+      {syncState === 'timeout' && (
+        <div className="flex flex-wrap items-center justify-between gap-2 text-xs text-[#92400E] dark:text-amber-200 bg-[#FEF3C7]/70 dark:bg-amber-950/50 border border-[#FDE68A] dark:border-amber-800 rounded-lg px-3.5 py-2.5">
+          <div className="flex items-start gap-2">
+            <WifiOff className="w-4 h-4 shrink-0 mt-0.5" />
+            <span>
+              {languageMode === 'en'
+                ? 'Timed out after 30s on weak mobile data — your recording is still kept locally to listen back. Retry when your connection is stronger.'
+                : 'Đã tự động ngắt sau 30 giây do mạng 4G yếu — bản thu vẫn được giữ nguyên bên dưới để bạn nghe lại, bấm thử gửi lại khi mạng ổn định hơn nhé.'}
+            </span>
+          </div>
+          {lastBlobRef.current && (
+            <button
+              type="button"
+              onClick={retryUpload}
+              className="inline-flex items-center gap-1 px-2.5 py-1 text-xs font-semibold bg-white dark:bg-slate-900 border border-[#F59E0B]/50 text-[#92400E] dark:text-amber-200 hover:bg-amber-50 dark:hover:bg-amber-900/40 rounded-md shrink-0"
+            >
+              <RefreshCw className="w-3 h-3" />
+              <span>{languageMode === 'en' ? 'Retry send' : 'Gửi lại'}</span>
+            </button>
+          )}
+        </div>
+      )}
+
       {errorMsg && (
-        <p className="text-xs text-[#B45309] bg-[#FEF3C7]/60 border border-[#FDE68A] rounded-md px-3 py-2">
+        <p className="text-xs text-[#B45309] dark:text-amber-200 bg-[#FEF3C7]/60 dark:bg-amber-950/50 border border-[#FDE68A] dark:border-amber-800 rounded-md px-3 py-2">
           {errorMsg}
         </p>
       )}

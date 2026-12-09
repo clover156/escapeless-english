@@ -15,7 +15,29 @@ import { getStorage as getAdminStorage } from 'firebase-admin/storage';
 const __filename = fileURLToPath(import.meta.url);
 const __dirname = path.dirname(__filename);
 
-const PORT = Number(process.env.PORT) || 3000;
+function resolvePort(): number {
+  const argv = process.argv.slice(2);
+  for (let i = 0; i < argv.length; i += 1) {
+    const arg = argv[i];
+    if (arg === '--port' && argv[i + 1]) {
+      const n = Number(argv[i + 1]);
+      if (Number.isInteger(n) && n > 0 && n <= 65535) return n;
+    } else if (arg.startsWith('--port=')) {
+      const n = Number(arg.slice('--port='.length));
+      if (Number.isInteger(n) && n > 0 && n <= 65535) return n;
+    }
+  }
+  const envPort = Number(process.env.PORT);
+  if (process.env.NODE_ENV === 'production' && Number.isInteger(envPort) && envPort > 0) {
+    return envPort;
+  }
+  if (Number.isInteger(envPort) && envPort > 0 && envPort !== 8080) {
+    return envPort;
+  }
+  return 3000;
+}
+
+const PORT = resolvePort();
 const ALLOWED_VOICES = new Set(['Kore', 'Zephyr', 'Puck', 'Charon', 'Fenrir']);
 
 // ---------------------------------------------------------------------------
@@ -818,14 +840,174 @@ Return STRICT JSON with exactly these 5 string keys:
     }
   });
 
-  // Mount Vite middleware in development or serve built dist/ in production
+  // -------------------------------------------------------------------------
+  // POST /api/coaching-request — Send 1-on-1 booking notification email to Admin
+  // Rate-limited per IP (max 5 requests / 10 minutes). Works cleanly with or
+  // without RESEND_API_KEY (Firestore inbox always captures signed-in bookings).
+  // -------------------------------------------------------------------------
+  const coachingHitsByIp = new Map<string, number[]>();
+  const COACHING_WINDOW_MS = 10 * 60 * 1000;
+  const COACHING_MAX_PER_WINDOW = 5;
+
+  const escapeHtml = (input: string): string =>
+    input
+      .replace(/&/g, '&amp;')
+      .replace(/</g, '&lt;')
+      .replace(/>/g, '&gt;')
+      .replace(/"/g, '&quot;')
+      .replace(/'/g, '&#39;');
+
+  app.post('/api/coaching-request', async (req: Request, res: Response) => {
+    const rawIp =
+      (typeof req.headers['x-forwarded-for'] === 'string'
+        ? req.headers['x-forwarded-for'].split(',')[0]?.trim()
+        : undefined) ||
+      req.socket.remoteAddress ||
+      'unknown';
+    const now = Date.now();
+    const recent = (coachingHitsByIp.get(rawIp) || []).filter((t) => now - t < COACHING_WINDOW_MS);
+    if (recent.length >= COACHING_MAX_PER_WINDOW) {
+      return res.status(429).json({
+        error: 'Bạn gửi hơi nhanh, vui lòng đợi vài phút rồi thử lại nhé.',
+        code: 'RATE_LIMITED',
+      });
+    }
+    recent.push(now);
+    coachingHitsByIp.set(rawIp, recent);
+    if (coachingHitsByIp.size > 2000) {
+      for (const [k, v] of coachingHitsByIp) {
+        if (v.every((t) => now - t >= COACHING_WINDOW_MS)) coachingHitsByIp.delete(k);
+      }
+    }
+
+    const learnerName =
+      typeof req.body?.learnerName === 'string' ? req.body.learnerName.trim().slice(0, 100) : '';
+    const contact =
+      typeof req.body?.contact === 'string' ? req.body.contact.trim().slice(0, 160) : '';
+    const schedule =
+      typeof req.body?.schedule === 'string' ? req.body.schedule.trim().slice(0, 100) : '';
+    const trickySounds =
+      typeof req.body?.trickySounds === 'string' ? req.body.trickySounds.trim().slice(0, 500) : '';
+    const completedCount =
+      typeof req.body?.completedCount === 'number' && Number.isFinite(req.body.completedCount)
+        ? Math.max(0, Math.min(4200, Math.round(req.body.completedCount)))
+        : 0;
+    const languageMode =
+      req.body?.languageMode === 'en' || req.body?.languageMode === 'vi'
+        ? req.body.languageMode
+        : 'bilingual';
+
+    if (learnerName.length < 1 || contact.length < 3) {
+      return res.status(400).json({
+        error: 'Vui lòng nhập tên và Email hoặc Zalo/SĐT để Admin liên hệ lại nhé.',
+        code: 'INVALID_INPUT',
+      });
+    }
+
+    const resendApiKey = (process.env.RESEND_API_KEY || '').trim();
+    const adminEmails = (
+      process.env.ADMIN_NOTIFY_EMAIL || 'vothithuthao15677@gmail.com,hello.escapeless@gmail.com'
+    )
+      .split(',')
+      .map((s) => s.trim())
+      .filter((s) => s.includes('@'));
+    const fromEmail =
+      (process.env.RESEND_FROM_EMAIL || '').trim() ||
+      'Escapeless English <onboarding@resend.dev>';
+
+    if (!resendApiKey || adminEmails.length === 0) {
+      return res.json({
+        ok: true,
+        emailed: false,
+        reason: 'EMAIL_NOT_CONFIGURED',
+      });
+    }
+
+    const htmlBody = `
+      <div style="font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif; color: #18181B; max-width: 560px; line-height: 1.6;">
+        <h2 style="margin: 0 0 12px; color: #0F766E;">Đăng ký buổi kèm 1-on-1 mới · Escapeless English</h2>
+        <table style="width: 100%; border-collapse: collapse; font-size: 14px;">
+          <tr><td style="padding: 6px 0; color: #64748B; width: 150px;">Học viên:</td><td style="padding: 6px 0; font-weight: 600;">${escapeHtml(learnerName)}</td></tr>
+          <tr><td style="padding: 6px 0; color: #64748B;">Liên hệ (Email/Zalo):</td><td style="padding: 6px 0; font-weight: 600;">${escapeHtml(contact)}</td></tr>
+          <tr><td style="padding: 6px 0; color: #64748B;">Khung giờ mong muốn:</td><td style="padding: 6px 0;">${escapeHtml(schedule || 'Cuối tuần linh hoạt')}</td></tr>
+          <tr><td style="padding: 6px 0; color: #64748B;">Tiến độ hiện tại:</td><td style="padding: 6px 0;">Đã hoàn thành ${completedCount} bài học (${escapeHtml(languageMode)})</td></tr>
+          <tr><td style="padding: 6px 0; color: #64748B; vertical-align: top;">Mục tiêu / Âm muốn sửa:</td><td style="padding: 6px 0;">${escapeHtml(trickySounds || '(Chưa ghi chú thêm)')}</td></tr>
+        </table>
+      </div>
+    `;
+
+    const textBody = [
+      'Đăng ký buổi kèm 1-on-1 mới · Escapeless English',
+      `Học viên: ${learnerName}`,
+      `Liên hệ: ${contact}`,
+      `Khung giờ: ${schedule || 'Cuối tuần linh hoạt'}`,
+      `Tiến độ: ${completedCount} bài đã hoàn thành`,
+      `Mục tiêu / Âm muốn sửa: ${trickySounds || '(Chưa ghi chú thêm)'}`,
+    ].join('\n');
+
+    try {
+      const emailRes = await fetch('https://api.resend.com/emails', {
+        method: 'POST',
+        headers: {
+          Authorization: `Bearer ${resendApiKey}`,
+          'Content-Type': 'application/json',
+        },
+        body: JSON.stringify({
+          from: fromEmail,
+          to: adminEmails,
+          subject: `[Escapeless 1-on-1] ${learnerName} đăng ký buổi kèm cuối tuần`,
+          html: htmlBody,
+          text: textBody,
+          ...(contact.includes('@') ? { reply_to: contact } : {}),
+        }),
+        signal: AbortSignal.timeout(10000),
+      });
+
+      if (!emailRes.ok) {
+        return res.json({
+          ok: true,
+          emailed: false,
+          reason: 'EMAIL_PROVIDER_ERROR',
+        });
+      }
+
+      return res.json({ ok: true, emailed: true });
+    } catch {
+      return res.json({
+        ok: true,
+        emailed: false,
+        reason: 'EMAIL_TIMEOUT',
+      });
+    }
+  });
+
+  // Mount Vite middleware in development (initialized asynchronously so port 3000
+  // opens immediately for health checks) or serve built dist/ in production.
   if (process.env.NODE_ENV !== 'production') {
-    const { createServer: createViteServer } = await import('vite');
-    const vite = await createViteServer({
-      server: { middlewareMode: true },
-      appType: 'spa',
+    let viteMiddleware: express.RequestHandler | null = null;
+    const viteReady: Promise<express.RequestHandler> = (async () => {
+      const { createServer: createViteServer } = await import('vite');
+      const vite = await createViteServer({
+        server: { middlewareMode: true, hmr: false, ws: false },
+        appType: 'spa',
+      });
+      viteMiddleware = vite.middlewares;
+      return vite.middlewares;
+    })();
+
+    viteReady.catch((err) => {
+      console.error('Failed to initialize Vite middleware:', err);
     });
-    app.use(vite.middlewares);
+
+    app.use((req, res, next) => {
+      if (viteMiddleware) {
+        viteMiddleware(req, res, next);
+        return;
+      }
+      viteReady
+        .then((mw) => mw(req, res, next))
+        .catch((err) => next(err));
+    });
   } else {
     const distPath = path.resolve(__dirname, 'dist');
     app.use(express.static(distPath));
@@ -843,4 +1025,7 @@ Return STRICT JSON with exactly these 5 string keys:
   void initBucketCache();
 }
 
-createApp();
+createApp().catch((err) => {
+  console.error('Failed to start Escapeless English server:', err);
+  process.exit(1);
+});
