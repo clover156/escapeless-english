@@ -329,6 +329,287 @@ function defaultRubric(weekNumber: number, weekTitleVi: string, weekTitleEn: str
   ];
 }
 
+/**
+ * Removes textbook CEFR meta-talk and stiff uncontracted phrasing from spoken
+ * audio scripts so every line sounds like authentic, usable native English.
+ */
+function naturalizeSpokenLine(
+  text: string,
+  level: CompactWeekSpec['level']
+): string {
+  let out = text
+    .replace(/^At (?:the )?(?:A0|A1|A2|B1|B2|C1|C2)(?: listening speed| level| precision)?,\s*/gi, '')
+    .replace(/\bIn C1 meetings\b/gi, 'In senior meetings')
+    .replace(/\bIn C2 meetings\b/gi, 'In executive meetings')
+    .replace(/\bA strong C1 essay\b/gi, 'A persuasive essay')
+    .replace(/\bexecutive readiness at C1 level\b/gi, 'real executive readiness')
+    .replace(/\bat (?:the )?(?:B2|C1|C2) level\b/gi, 'in high-stakes conversations')
+    .replace(/\bReaching C1 means\b/gi, 'Real fluency means')
+    .replace(/\bTrue C1 mastery\b/gi, 'Real mastery')
+    .replace(/\bC1 mastery\b/gi, 'real mastery')
+    .replace(/\bC1 fluency\b/gi, 'Real fluency')
+    .replace(/\bC1 speakers\b/gi, 'seasoned speakers')
+    .replace(/\bC2 fluency\b/gi, 'real fluency')
+    .replace(/\bC2 mastery\b/gi, 'real mastery')
+    .replace(/\bC2 speakers\b/gi, 'seasoned speakers')
+    .replace(/\bC2 thinkers\b/gi, 'sharp thinkers')
+    .replace(/\bessential C2 radar\b/gi, 'essential instinct')
+    .replace(/\bC2 intellectual command\b/gi, 'sharp critical thinking')
+    .replace(/\bC2 precision\b/gi, 'surgical precision')
+    .replace(/\bLet us\b/g, "Let's")
+    .replace(/\blet us\b/g, "let's");
+
+  // Natural everyday spoken contractions for A2 -> C2 (keep A0/A1 clear for beginners)
+  if (level !== 'Level A0' && level !== 'Level A1 Daily') {
+    out = out
+      .replace(/\bdo not\b/g, "don't")
+      .replace(/\bDo not\b/g, "Don't")
+      .replace(/\bdoes not\b/g, "doesn't")
+      .replace(/\bDoes not\b/g, "Doesn't")
+      .replace(/\bdid not\b/g, "didn't")
+      .replace(/\bDid not\b/g, "Didn't")
+      .replace(/\bcannot\b/g, "can't")
+      .replace(/\bCannot\b/g, "Can't")
+      .replace(/\bwill not\b/g, "won't")
+      .replace(/\bWill not\b/g, "Won't")
+      .replace(/\bwould not\b/g, "wouldn't")
+      .replace(/\bshould not\b/g, "shouldn't")
+      .replace(/\bcould not\b/g, "couldn't")
+      .replace(/\bis not\b(?=\s+[a-z])/g, "isn't")
+      .replace(/\bare not\b(?=\s+[a-z])/g, "aren't")
+      .replace(/\bwas not\b(?=\s+[a-z])/g, "wasn't")
+      .replace(/\bwere not\b(?=\s+[a-z])/g, "weren't")
+      .replace(/\bhas not\b(?=\s+[a-z])/g, "hasn't")
+      .replace(/\bhave not\b(?=\s+[a-z])/g, "haven't")
+      .replace(/\bI will\b(?=\s+[a-z])/g, "I'll")
+      .replace(/\bWe will\b(?=\s+[a-z])/g, "We'll")
+      .replace(/\bwe will\b(?=\s+[a-z])/g, "we'll")
+      .replace(/\bIt is\b(?=\s+(?:a|an|not|hard|easy|worth|clear|important|great|good|true|better|time|rare|common|tempting|often)\b)/g, "It's")
+      .replace(/\bit is\b(?=\s+(?:a|an|not|hard|easy|worth|clear|important|great|good|true|better|time|rare|common|tempting|often)\b)/g, "it's")
+      .replace(/\bThat is\b(?=\s+(?:why|how|where|what|not|a|the|fair|true|actually|exactly)\b)/g, "That's")
+      .replace(/\bthat is\b(?=\s+(?:why|how|where|what|not|a|the|fair|true|actually|exactly)\b)/g, "that's")
+      .replace(/\bI have\b(?=\s+(?:been|seen|heard|noticed|realized|worked|tried|found|learned|always|never)\b)/g, "I've")
+      .replace(/\bWe have\b(?=\s+(?:been|seen|heard|noticed|realized|worked|tried|found|learned|always|never)\b)/g, "We've");
+  }
+
+  out = out.replace(/\s{2,}/g, ' ').trim();
+  if (out.length > 0 && /^[a-z]/.test(out)) {
+    out = out.charAt(0).toUpperCase() + out.slice(1);
+  }
+  return out;
+}
+
+const META_LECTURE_RE =
+  /Instead of saying|Words like |Notice that "|Saying "|avoid saying|when you say "|phrases like /i;
+
+const NATURAL_PARTNERS = ['Maya', 'David', 'Claire', 'Sam', 'Elena', 'Ben'];
+
+function ensureSentenceEnd(s: string): string {
+  const clean = s.trim();
+  if (!clean) return '';
+  return /[.!?]$/.test(clean) ? clean : `${clean}.`;
+}
+
+function wordCountOfBlocks(blocks: AudioBlock[]): number {
+  return blocks.reduce((sum, b) => sum + b.text.split(/\s+/).filter(Boolean).length, 0);
+}
+
+function isMetaLectureScript(blocks: AudioBlock[]): boolean {
+  return blocks.some((b) => META_LECTURE_RE.test(b.text));
+}
+
+/**
+ * Upgrades stiff "AI lecturing about words" scripts or overly short single-voice
+ * clips at upper levels (B1 -> C1) into natural 2-speaker conversations using
+ * the lesson's own bespoke examples, patterns, and listening quiz quotes.
+ */
+function enrichUpperLevelListening(
+  blocks: AudioBlock[],
+  d: CompactDaySpec,
+  spec: CompactWeekSpec,
+  vocab: VocabItem[],
+  patterns: SentencePattern[]
+): AudioBlock[] {
+  const isB2 = spec.level === 'Level B1→B2';
+  const isC1 = spec.level === 'Level B2→C1';
+  if (!isB2 && !isC1) return blocks;
+
+  const hasTwoSpeakers = blocks.some((b) => b.speaker === 'B');
+  const totalWords = wordCountOfBlocks(blocks);
+  const hasMetaLecture = isMetaLectureScript(blocks);
+
+  // Day 6 with Speed Drill: if single-speaker or short, turn into crisp 2-speaker Host <-> Speaker Q&A
+  if (d.dayNumber === 6 && d.speedDrill && d.speedDrill.length >= 3 && (!hasTwoSpeakers || totalWords < 85)) {
+    const drills = d.speedDrill.map(normalizeSpeedDrill);
+    const out: AudioBlock[] = [];
+    drills.forEach((item, idx) => {
+      out.push({
+        index: out.length + 1,
+        speaker: 'A',
+        speakerLabel: 'Host',
+        text: naturalizeSpokenLine(item.questionEn, spec.level),
+        pauseAfterSec: 4,
+      });
+      out.push({
+        index: out.length + 1,
+        speaker: 'B',
+        speakerLabel: 'Model',
+        text: naturalizeSpokenLine(ensureSentenceEnd(item.modelAnswerEn), spec.level),
+        pauseAfterSec: idx === drills.length - 1 ? 0 : 2,
+      });
+    });
+    return out;
+  }
+
+  // Keep already rich 2-speaker dialogues intact (unless they contain stiff meta-lecture lines)
+  const minWords = isC1 ? 105 : 82;
+  if (hasTwoSpeakers && totalWords >= minWords && !hasMetaLecture) {
+    return blocks;
+  }
+
+  // Collect authentic, real-world spoken sentences from THIS exact lesson
+  const pool: string[] = [];
+  const pushUnique = (raw?: string) => {
+    if (!raw) return;
+    const cleaned = naturalizeSpokenLine(ensureSentenceEnd(raw), spec.level);
+    if (!cleaned || cleaned.length < 18 || META_LECTURE_RE.test(cleaned)) return;
+    if (!pool.some((p) => p.toLowerCase() === cleaned.toLowerCase())) {
+      pool.push(cleaned);
+    }
+  };
+
+  // Prefer actual listening quiz excerpts first (they are real workplace/life spoken quotes)
+  if (d.listeningQuiz?.items) {
+    for (const item of d.listeningQuiz.items) {
+      pushUnique(item.audioText);
+    }
+  }
+  // Keep any non-lecturing original audio lines
+  if (!hasMetaLecture) {
+    for (const b of blocks) {
+      pushUnique(b.text);
+    }
+  }
+  // Pull bespoke vocab example sentences & pattern examples from this exact lesson
+  for (const v of vocab) {
+    pushUnique(v.exampleEn);
+  }
+  for (const p of patterns) {
+    pushUnique(p.exampleEn);
+  }
+  pushUnique(d.voicePromptEn);
+
+  if (pool.length < 4) return blocks;
+
+  const partner = NATURAL_PARTNERS[(spec.weekNumber + d.dayNumber) % NATURAL_PARTNERS.length];
+  const topic = spec.weekTitleEn.replace(/^C1\s+|^B2\s+/i, '').trim();
+  const variant = (spec.weekNumber + d.dayNumber) % 4;
+
+  // If the lesson ALREADY had a natural 2-speaker dialogue that was just a bit short,
+  // append a natural 2-turn follow-up using unused bespoke examples from the lesson.
+  if (hasTwoSpeakers && !hasMetaLecture) {
+    const unused = pool.filter(
+      (s) => !blocks.some((b) => b.text.toLowerCase().includes(s.slice(0, 24).toLowerCase()))
+    );
+    if (unused.length >= 2) {
+      const extended: AudioBlock[] = blocks.map((b, i) => ({
+        ...b,
+        index: i + 1,
+        pauseAfterSec: i === blocks.length - 1 ? 2 : b.pauseAfterSec,
+      }));
+      extended.push({
+        index: extended.length + 1,
+        speaker: 'A',
+        speakerLabel: extended[0]?.speakerLabel || partner,
+        text: `Good point—what's a concrete example of that?`,
+        pauseAfterSec: 1.5,
+      });
+      extended.push({
+        index: extended.length + 1,
+        speaker: 'B',
+        speakerLabel: extended.find((b) => b.speaker === 'B')?.speakerLabel || 'You',
+        text: `${unused[0]} ${unused[1]}`,
+        pauseAfterSec: 0,
+      });
+      return extended;
+    }
+    return blocks;
+  }
+
+  // Build an authentic 6-turn 2-speaker conversation from this lesson's own real sentences
+  const openers = [
+    `Hey, quick question on ${topic.toLowerCase()}—how does this actually show up in real situations?`,
+    `I've been thinking about ${topic.toLowerCase()} lately. What's a concrete example of how it plays out?`,
+    `Before we jump in—what does ${topic.toLowerCase()} actually look like day to day?`,
+    `Between us, ${topic.toLowerCase()} sounds simple on paper until you're actually in the room. What's a real case?`,
+  ];
+  const followUps = [
+    `Yeah, that makes total sense. What's another angle that comes up a lot?`,
+    `Right—and where else do you see that showing up in practice?`,
+    `Fair enough. Give me a couple more real examples so I can picture it clearly.`,
+    `Good point. What else should people keep an eye on there?`,
+  ];
+  const closers = [
+    `That's super clear. If you had to sum up the main takeaway in one line, how would you put it?`,
+    `Got it—so what's the core idea you'd want someone to walk away with?`,
+    `Makes a lot of sense. How would you wrap that up neatly?`,
+    `Appreciate that. Give me your one-sentence bottom line on it.`,
+  ];
+
+  const turn1 = pool[0];
+  const turn2 = pool[1];
+  const turn3 = pool[2];
+  const turn4 = pool[3];
+  const turn5 = pool[4] || naturalizeSpokenLine(ensureSentenceEnd(d.voicePromptEn), spec.level);
+
+  const built: AudioBlock[] = [
+    {
+      index: 1,
+      speaker: 'A',
+      speakerLabel: partner,
+      text: openers[variant],
+      pauseAfterSec: 1.5,
+    },
+    {
+      index: 2,
+      speaker: 'B',
+      speakerLabel: 'You',
+      text: `${turn1} ${turn2}`,
+      pauseAfterSec: 2.5,
+    },
+    {
+      index: 3,
+      speaker: 'A',
+      speakerLabel: partner,
+      text: followUps[variant],
+      pauseAfterSec: 1.5,
+    },
+    {
+      index: 4,
+      speaker: 'B',
+      speakerLabel: 'You',
+      text: `${turn3} ${turn4}`,
+      pauseAfterSec: 2.5,
+    },
+    {
+      index: 5,
+      speaker: 'A',
+      speakerLabel: partner,
+      text: closers[variant],
+      pauseAfterSec: 1.5,
+    },
+    {
+      index: 6,
+      speaker: 'B',
+      speakerLabel: 'You',
+      text: turn5,
+      pauseAfterSec: 0,
+    },
+  ];
+
+  return built;
+}
+
 export function buildWeekLessons(spec: CompactWeekSpec): LessonDay[] {
   const prefix =
     spec.level === 'Level A0'
@@ -356,17 +637,16 @@ export function buildWeekLessons(spec: CompactWeekSpec): LessonDay[] {
             ? 20
             : 18);
 
-    const hasTwoSpeakers = d.audioLines.some(
-      (line) => typeof line !== 'string' && line.speaker === 'B'
-    );
+    const normalizedVocab = d.vocab.map(normalizeVocab);
+    const normalizedPatterns = d.patterns.map(normalizePattern);
 
-    const audioScript: AudioBlock[] = d.audioLines.map((line, idx) => {
+    const rawAudioScript: AudioBlock[] = d.audioLines.map((line, idx) => {
       const isLast = idx === d.audioLines.length - 1;
       if (typeof line === 'string') {
         return {
           index: idx + 1,
           speaker: 'A',
-          text: line,
+          text: naturalizeSpokenLine(line, spec.level),
           pauseAfterSec: isLast ? 0 : d.dayNumber === 6 ? 5 : 3,
         };
       }
@@ -374,10 +654,20 @@ export function buildWeekLessons(spec: CompactWeekSpec): LessonDay[] {
         index: idx + 1,
         speaker: line.speaker,
         speakerLabel: line.speakerLabel,
-        text: line.text,
+        text: naturalizeSpokenLine(line.text, spec.level),
         pauseAfterSec: line.pauseAfterSec ?? (isLast ? 0 : 3),
       };
     });
+
+    const audioScript = enrichUpperLevelListening(
+      rawAudioScript,
+      d,
+      spec,
+      normalizedVocab,
+      normalizedPatterns
+    );
+
+    const hasTwoSpeakers = audioScript.some((block) => block.speaker === 'B');
 
     const id = d.idOverride || `${prefix}-w${spec.weekNumber}-d${d.dayNumber}`;
     const learnerRole = d.rolePlay?.learnerRole || 'Bạn (Role B)';
@@ -395,8 +685,8 @@ export function buildWeekLessons(spec: CompactWeekSpec): LessonDay[] {
       goal: d.goal,
       intro: d.intro,
       schedule: buildSchedule(spec.level, d.dayNumber, duration),
-      vocab: d.vocab.map(normalizeVocab),
-      patterns: d.patterns.map(normalizePattern),
+      vocab: normalizedVocab,
+      patterns: normalizedPatterns,
       pronunciation: d.pronunciation.map(normalizePronunciation),
       audioFile: `${prefix.toUpperCase()}_W${spec.weekNumber}_D${d.dayNumber}.mp3`,
       audioSpeed:
@@ -416,17 +706,17 @@ export function buildWeekLessons(spec: CompactWeekSpec): LessonDay[] {
         d.audioVoiceNote ??
         (hasTwoSpeakers
           ? {
-              vi: 'Hội thoại 2 giọng Mỹ tự nhiên · bấm nghe trọn đoạn hoặc từng câu rồi nhại theo.',
-              en: '2 natural US voices · listen to the full dialogue or tap individual lines to shadow.',
+              vi: 'Hội thoại 2 giọng tự nhiên · chọn Nghe liền mạch hoặc Nghe & nhại theo từng lượt.',
+              en: '2 natural voices · listen continuously like a real conversation or shadow line by line.',
             }
           : {
-              vi: 'Giọng Mỹ tự nhiên · nghỉ 3–5 giây sau mỗi câu để bạn nói to theo nhịp.',
-              en: 'Natural US voice · 3–5s pauses after each line so you can speak out loud.',
+              vi: 'Giọng tự nhiên · nghỉ 3–5 giây sau mỗi câu hoặc bật Nghe liền mạch không ngắt quãng.',
+              en: 'Natural voice · shadow with 3–5s pauses or switch to continuous Natural Flow.',
             }),
       audioScript,
       dailyMission: {
         steps: d.missionSteps,
-        voicePromptEn: d.voicePromptEn,
+        voicePromptEn: naturalizeSpokenLine(d.voicePromptEn, spec.level),
         voicePromptVi: d.voicePromptVi,
         nextDayTeaser: d.nextDayTeaser,
       },

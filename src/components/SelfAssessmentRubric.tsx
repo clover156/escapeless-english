@@ -161,8 +161,8 @@ export const SelfAssessmentRubric: React.FC<SelfAssessmentRubricProps> = ({
                   ? 'You can introduce yourself clearly and hold a first-meeting chat. Keep up your 20-minute daily habit!'
                   : 'Bạn đã tự giới thiệu trôi chảy và phản xạ tốt khi gặp người mới. Giữ nhịp 20 phút mỗi ngày như vậy nhé!'
                 : languageMode === 'en'
-                  ? 'Focus on any row scored 0 or 1, replay the listening practice, or join a 1-on-1 weekend session to fine-tune together.'
-                  : 'Mục nào còn ở mức 0 hoặc 1, bạn cứ nghe nhại lại thêm vài lần, hoặc hẹn buổi kèm 1-on-1 cuối tuần để sửa cùng giáo viên nhé.'}
+                  ? 'Focus on any row scored 0 or 1, replay the listening practice, or book a 1-on-1 coaching session to fine-tune together.'
+                  : 'Mục nào còn ở mức 0 hoặc 1, bạn cứ nghe nhại lại thêm vài lần, hoặc đặt lịch kèm 1-on-1 để sửa cùng giáo viên nhé.'}
             </p>
           </div>
         </div>

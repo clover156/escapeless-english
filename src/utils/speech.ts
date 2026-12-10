@@ -515,7 +515,8 @@ function playAudioUrl(
     return;
   }
 
-  const targetRate = rate < 0.8 ? 0.88 : rate > 0.98 ? 1.0 : 0.95;
+  const targetRate =
+    rate < 0.8 ? 0.88 : rate >= 1.1 ? 1.14 : rate > 0.98 ? 1.0 : 0.95;
   audio.muted = false;
   audio.onended = () => {
     if (myToken !== playbackToken) return;

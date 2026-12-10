@@ -47,13 +47,9 @@ export const LiveCoachingModal: React.FC<LiveCoachingModalProps> = ({
     if (!isOpen) return;
     setErrorMsg(null);
     setSubmitted(false);
-    if (user?.displayName && !learnerName) {
-      setLearnerName(user.displayName);
-    }
-    if (user?.email && !contact) {
-      setContact(user.email);
-    }
-  }, [isOpen, user?.displayName, user?.email, learnerName, contact]);
+    setLearnerName((prev) => prev || user?.displayName || '');
+    setContact((prev) => prev || user?.email || '');
+  }, [isOpen, user?.uid, user?.displayName, user?.email]);
 
   if (!isOpen) return null;
 
