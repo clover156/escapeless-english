@@ -4,7 +4,14 @@
  */
 
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
-import { onAuthStateChanged, signInWithPopup, signInWithRedirect, signOut, User } from 'firebase/auth';
+import {
+  getRedirectResult,
+  onAuthStateChanged,
+  signInWithPopup,
+  signInWithRedirect,
+  signOut,
+  User,
+} from 'firebase/auth';
 import {
   ArrowLeft,
   BookOpen,
@@ -48,7 +55,7 @@ import { AdminDashboard } from './components/AdminDashboard';
 import { PlacementTestModal } from './components/PlacementTestModal';
 import { VocabNotebook } from './components/VocabNotebook';
 import { CheckpointExamModal } from './components/CheckpointExamModal';
-import { PwaInstallButton } from './components/PwaInstallButton';
+import { PwaInstallButton, OfflineIndicator } from './components/PwaInstallButton';
 import { DonateModal } from './components/DonateModal';
 import { PlacementResult, evaluatePlacement } from './data/placementTest';
 import {
@@ -58,6 +65,7 @@ import {
   fetchLearningStateCloud,
   googleProvider,
   isAdminUser,
+  isInAppBrowser,
   saveLearningStateCloud,
   saveLessonCompletionCloud,
   savePlacementResultCloud,
@@ -175,6 +183,7 @@ export default function App() {
   // Firebase Auth & Cloud Sync state
   const [user, setUser] = useState<User | null>(null);
   const [authLoading, setAuthLoading] = useState(true);
+  const [signingIn, setSigningIn] = useState(false);
   const [syncingCloud, setSyncingCloud] = useState(false);
   const [authError, setAuthError] = useState<string | null>(null);
   const [cloudStartWeek, setCloudStartWeek] = useState<number | null>(null);
@@ -332,117 +341,188 @@ export default function App() {
     earnedBadges,
   };
 
-  // Listen to Firebase Auth state and load learner's cloud roadmap progress
-  useEffect(() => {
-    const unsubscribe = onAuthStateChanged(auth, async (firebaseUser) => {
-      setUser(firebaseUser);
-      setAuthLoading(false);
+  const runCloudSync = useCallback(async (firebaseUser: User) => {
+    setSyncingCloud(true);
+    setAuthError(null);
 
-      if (!firebaseUser) return;
+    // Read the LATEST local state (the listener is registered once, so plain
+    // state variables here would be stale after studying as a guest).
+    const latest = latestStateRef.current;
 
-      setSyncingCloud(true);
-      setAuthError(null);
+    // Device progress is merged into the account only if it was made as a
+    // guest or by this same account — never another learner's progress
+    // left on a shared device.
+    const localOwner = readProgressOwner();
+    const canMergeLocal = localOwner === null || localOwner === firebaseUser.uid;
 
-      // Read the LATEST local state (the listener is registered once, so plain
-      // state variables here would be stale after studying as a guest).
-      const latest = latestStateRef.current;
-
-      // Device progress is merged into the account only if it was made as a
-      // guest or by this same account — never another learner's progress
-      // left on a shared device.
-      const localOwner = readProgressOwner();
-      const canMergeLocal = localOwner === null || localOwner === firebaseUser.uid;
-
-      try {
-        const [cloud, errorBank, cloudLearning] = await Promise.all([
-          syncOrCreateUserProgress(firebaseUser, {
-            completedIds: canMergeLocal ? latest.completedIds : [],
-            languageMode: latest.languageMode,
-            preferredVoice: getSelectedVoice(),
-            currentLessonId: latest.selectedLessonId,
-            recommendedWeek: canMergeLocal ? latest.placementResult?.recommendedWeek ?? null : null,
-            placementScore: canMergeLocal ? latest.placementResult?.score ?? null : null,
-          }),
-          fetchLearnerErrorBank(firebaseUser.uid),
-          fetchLearningStateCloud(firebaseUser.uid),
-        ]);
-        setErrorBankEntries(errorBank);
-        const mergedDays = canMergeLocal
-          ? mergeStudyDays(latest.studyDays, cloudLearning.studyDays)
-          : cloudLearning.studyDays;
-        const mergedWords = canMergeLocal
-          ? mergeSavedWords(latest.savedWords, cloudLearning.savedWords)
-          : cloudLearning.savedWords;
-        const mergedBadges = canMergeLocal
-          ? mergeBadges(latest.earnedBadges, cloudLearning.badges)
-          : cloudLearning.badges;
-        setStudyDays(mergedDays);
-        writeStudyDays(mergedDays);
-        setSavedWords(mergedWords);
-        setEarnedBadges(mergedBadges);
-        if (
-          mergedDays.length !== cloudLearning.studyDays.length ||
-          mergedWords.length !== cloudLearning.savedWords.length ||
-          mergedBadges.length !== cloudLearning.badges.length
-        ) {
-          void saveLearningStateCloud(firebaseUser.uid, {
-            studyDays: mergedDays,
-            savedWords: mergedWords,
-            badges: mergedBadges,
-          });
-        }
-        writeProgressOwner(firebaseUser.uid);
-        setCompletedIds((prev) => {
-          if (!canMergeLocal) return cloud.completedIds;
-          // Union keeps lessons ticked while the sync was in flight.
-          const merged = new Set(cloud.completedIds);
-          prev.forEach((id) => merged.add(id));
-          return Array.from(merged);
+    try {
+      const [cloud, errorBank, cloudLearning] = await Promise.all([
+        syncOrCreateUserProgress(firebaseUser, {
+          completedIds: canMergeLocal ? latest.completedIds : [],
+          languageMode: latest.languageMode,
+          preferredVoice: getSelectedVoice(),
+          currentLessonId: latest.selectedLessonId,
+          recommendedWeek: canMergeLocal ? latest.placementResult?.recommendedWeek ?? null : null,
+          placementScore: canMergeLocal ? latest.placementResult?.score ?? null : null,
+        }),
+        fetchLearnerErrorBank(firebaseUser.uid),
+        fetchLearningStateCloud(firebaseUser.uid),
+      ]);
+      setErrorBankEntries(errorBank);
+      const mergedDays = canMergeLocal
+        ? mergeStudyDays(latest.studyDays, cloudLearning.studyDays)
+        : cloudLearning.studyDays;
+      const mergedWords = canMergeLocal
+        ? mergeSavedWords(latest.savedWords, cloudLearning.savedWords)
+        : cloudLearning.savedWords;
+      const mergedBadges = canMergeLocal
+        ? mergeBadges(latest.earnedBadges, cloudLearning.badges)
+        : cloudLearning.badges;
+      setStudyDays(mergedDays);
+      writeStudyDays(mergedDays);
+      setSavedWords(mergedWords);
+      setEarnedBadges(mergedBadges);
+      if (
+        mergedDays.length !== cloudLearning.studyDays.length ||
+        mergedWords.length !== cloudLearning.savedWords.length ||
+        mergedBadges.length !== cloudLearning.badges.length
+      ) {
+        void saveLearningStateCloud(firebaseUser.uid, {
+          studyDays: mergedDays,
+          savedWords: mergedWords,
+          badges: mergedBadges,
         });
-        setLanguageMode(cloud.languageMode);
-        setSelectedVoice(cloud.preferredVoice);
-        if (typeof cloud.placementScore === 'number') {
-          setPlacementResult(evaluatePlacement(cloud.placementScore, cloud.recommendedWeek));
-        } else if (!canMergeLocal) {
-          setPlacementResult(null);
-        }
-        setCloudStartWeek(
-          typeof cloud.recommendedWeek === 'number' ? cloud.recommendedWeek : null
+      }
+      writeProgressOwner(firebaseUser.uid);
+      setCompletedIds((prev) => {
+        if (!canMergeLocal) return cloud.completedIds;
+        // Union keeps lessons ticked while the sync was in flight.
+        const merged = new Set(cloud.completedIds);
+        prev.forEach((id) => merged.add(id));
+        return Array.from(merged);
+      });
+      setLanguageMode(cloud.languageMode);
+      setSelectedVoice(cloud.preferredVoice);
+      if (typeof cloud.placementScore === 'number') {
+        setPlacementResult(evaluatePlacement(cloud.placementScore, cloud.recommendedWeek));
+      } else if (!canMergeLocal) {
+        setPlacementResult(null);
+      }
+      setCloudStartWeek(
+        typeof cloud.recommendedWeek === 'number' ? cloud.recommendedWeek : null
+      );
+      if (
+        isValidPublishedLessonId(cloud.currentLessonId) &&
+        (!canMergeLocal || latest.selectedLessonId === 'a0-w1-d1')
+      ) {
+        setSelectedLessonId(cloud.currentLessonId);
+      }
+    } catch (err) {
+      console.error('Failed to sync learner progress:', err);
+      const errMsg = err instanceof Error ? err.message : String(err ?? '');
+      const isPermError =
+        errMsg.includes('permission-denied') ||
+        errMsg.includes('Missing or insufficient permissions');
+      if (isPermError && isAdminUser(firebaseUser)) {
+        setAuthError(
+          latest.languageMode === 'en'
+            ? 'Firestore blocked cloud sync (permission-denied). Paste the latest firestore.rules into Firebase Console → Firestore Database → Rules and click Publish.'
+            : 'Firestore đang chặn quyền lưu dữ liệu (permission-denied). Bạn hãy dán file firestore.rules mới nhất vào Firebase Console → Firestore Database → Rules rồi bấm Publish nhé.'
         );
-        if (
-          isValidPublishedLessonId(cloud.currentLessonId) &&
-          (!canMergeLocal || latest.selectedLessonId === 'a0-w1-d1')
-        ) {
-          setSelectedLessonId(cloud.currentLessonId);
-        }
-      } catch (err) {
-        console.error('Failed to sync learner progress:', err);
+      } else {
         setAuthError(
           latest.languageMode === 'en'
             ? 'Could not save to your account right now — your progress is still kept safely on this device.'
             : 'Tạm thời chưa lưu được vào tài khoản lúc này — bài bạn vừa học vẫn được giữ lại trên máy.'
         );
-      } finally {
-        setSyncingCloud(false);
       }
+    } finally {
+      setSyncingCloud(false);
+    }
+  }, []);
+
+  // Complete any pending Google redirect sign-in (used if a browser blocked popups)
+  useEffect(() => {
+    getRedirectResult(auth).catch((err) => {
+      const code =
+        typeof (err as { code?: unknown })?.code === 'string'
+          ? (err as { code: string }).code
+          : '';
+      if (!code || code === 'auth/popup-closed-by-user' || code === 'auth/cancelled-popup-request') {
+        return;
+      }
+      const lang = latestStateRef.current.languageMode;
+      if (code === 'auth/unauthorized-domain') {
+        setAuthError(
+          lang === 'en'
+            ? `This domain (${window.location.hostname}) is not authorized in Firebase Authentication. Add it in Firebase Console → Authentication → Settings → Authorized domains.`
+            : `Tên miền (${window.location.hostname}) chưa được thêm vào Authorized domains trong Firebase Authentication.`
+        );
+      } else if (code === 'auth/web-storage-unsupported') {
+        setAuthError(
+          lang === 'en'
+            ? 'Your browser is blocking third-party storage/cookies. Please allow cookies or open in a regular Chrome/Safari tab to sign in.'
+            : 'Trình duyệt đang chặn cookie/bộ nhớ đăng nhập (thường do chế độ ẩn danh). Hãy mở bằng tab thường trên Chrome hoặc Safari nhé.'
+        );
+      }
+    });
+  }, []);
+
+  // Listen to Firebase Auth state and load learner's cloud roadmap progress
+  useEffect(() => {
+    const unsubscribe = onAuthStateChanged(auth, async (firebaseUser) => {
+      setUser(firebaseUser);
+      setAuthLoading(false);
+      setSigningIn(false);
+
+      if (!firebaseUser) return;
+      await runCloudSync(firebaseUser);
     });
 
     return () => unsubscribe();
-  }, []);
+  }, [runCloudSync]);
 
   const handleSignIn = async () => {
+    if (signingIn) return;
     setAuthError(null);
+
+    if (isInAppBrowser()) {
+      setAuthError(
+        languageMode === 'en'
+          ? 'Google blocks sign-in inside in-app browsers (Zalo/Facebook/Messenger). Tap the ⋯ menu at the top corner and choose "Open in Chrome / Safari" to sign in.'
+          : 'Google chặn đăng nhập trực tiếp trong trình duyệt của Zalo / Facebook / Messenger. Bạn bấm dấu ⋯ ở góc trên rồi chọn "Mở bằng Chrome / Safari" để đăng nhập nhé.'
+      );
+      return;
+    }
+
+    setSigningIn(true);
     try {
       await signInWithPopup(auth, googleProvider);
     } catch (err) {
-      const code = typeof (err as { code?: unknown })?.code === 'string'
-        ? (err as { code: string }).code
-        : '';
+      const code =
+        typeof (err as { code?: unknown })?.code === 'string'
+          ? (err as { code: string }).code
+          : '';
       const msg = err instanceof Error ? err.message : '';
-      if (code === 'auth/popup-closed-by-user' || msg.includes('popup-closed-by-user')) return;
-      if (code === 'auth/popup-blocked') {
-        await signInWithRedirect(auth, googleProvider).catch(() => {});
+      if (
+        code === 'auth/popup-closed-by-user' ||
+        code === 'auth/cancelled-popup-request' ||
+        msg.includes('popup-closed-by-user')
+      ) {
         return;
+      }
+      if (code === 'auth/popup-blocked') {
+        try {
+          await signInWithRedirect(auth, googleProvider);
+          return;
+        } catch {
+          setAuthError(
+            languageMode === 'en'
+              ? 'Your browser blocked the Google sign-in popup. Please allow popups for this site and tap Sign in again.'
+              : 'Trình duyệt đang chặn cửa sổ đăng nhập Google. Bạn hãy cho phép mở popup cho trang này rồi bấm đăng nhập lại nhé.'
+          );
+          return;
+        }
       }
       console.error('Google sign-in error:', code || msg, err);
       if (code === 'auth/operation-not-allowed' || code === 'auth/configuration-not-found') {
@@ -456,8 +536,24 @@ export default function App() {
       if (code === 'auth/unauthorized-domain') {
         setAuthError(
           languageMode === 'en'
-            ? `This domain (${window.location.hostname}) is not authorized in Firebase Authentication. Open http://localhost:3000 or add it in Authorized domains.`
-            : `Tên miền (${window.location.hostname}) chưa được cấp phép trong Firebase Authentication. Hãy mở http://localhost:3000 hoặc thêm vào Authorized domains.`
+            ? `This domain (${window.location.hostname}) is not authorized in Firebase Authentication. Add it in Firebase Console → Authentication → Settings → Authorized domains.`
+            : `Tên miền (${window.location.hostname}) chưa được cấp phép trong Firebase Authentication. Hãy thêm tên miền này vào Firebase Console → Authentication → Settings → Authorized domains.`
+        );
+        return;
+      }
+      if (code === 'auth/network-request-failed') {
+        setAuthError(
+          languageMode === 'en'
+            ? 'Network error while contacting Google Sign-In. Please check your internet connection and try again.'
+            : 'Mạng đang không kết nối được tới Google. Bạn kiểm tra kết nối Wi-Fi / 4G rồi thử bấm đăng nhập lại nhé.'
+        );
+        return;
+      }
+      if (code === 'auth/web-storage-unsupported') {
+        setAuthError(
+          languageMode === 'en'
+            ? 'Your browser is blocking sign-in storage (often in private/incognito mode). Please try a regular Chrome or Safari tab.'
+            : 'Trình duyệt đang chặn bộ nhớ đăng nhập (thường gặp ở tab ẩn danh). Bạn thử mở bằng tab thường trên Chrome hoặc Safari nhé.'
         );
         return;
       }
@@ -466,6 +562,8 @@ export default function App() {
           ? `Sign-in did not go through (${code || 'unknown error'}). Please try again.`
           : `Chưa đăng nhập được lúc này (${code || 'lỗi kết nối'}). Bạn thử bấm đăng nhập lại nhé.`
       );
+    } finally {
+      setSigningIn(false);
     }
   };
 
@@ -859,7 +957,7 @@ export default function App() {
               <button
                 type="button"
                 onClick={handleSignIn}
-                disabled={authLoading}
+                disabled={authLoading || signingIn}
                 title={
                   languageMode === 'en'
                     ? 'Sign in or create a free account in 1 tap with Google'
@@ -867,12 +965,28 @@ export default function App() {
                 }
                 className="inline-flex items-center gap-2 px-3.5 sm:px-4 py-2 text-xs sm:text-sm font-semibold text-white bg-[#10A37F] hover:bg-[#0D8A6B] disabled:opacity-60 rounded-xl transition-colors whitespace-nowrap shrink-0"
               >
-                <LogIn className="w-4 h-4 shrink-0" />
+                {signingIn ? (
+                  <Loader2 className="w-4 h-4 shrink-0 animate-spin" />
+                ) : (
+                  <LogIn className="w-4 h-4 shrink-0" />
+                )}
                 <span className="sm:hidden">
-                  {languageMode === 'en' ? 'Sign in' : 'Đăng nhập'}
+                  {signingIn
+                    ? languageMode === 'en'
+                      ? 'Signing in…'
+                      : 'Đang mở…'
+                    : languageMode === 'en'
+                      ? 'Sign in'
+                      : 'Đăng nhập'}
                 </span>
                 <span className="hidden sm:inline">
-                  {languageMode === 'en' ? 'Sign in with Google' : 'Đăng nhập Google'}
+                  {signingIn
+                    ? languageMode === 'en'
+                      ? 'Signing in…'
+                      : 'Đang đăng nhập…'
+                    : languageMode === 'en'
+                      ? 'Sign in with Google'
+                      : 'Đăng nhập Google'}
                 </span>
               </button>
             )}
@@ -915,6 +1029,8 @@ export default function App() {
 
             {/* Right: Color-coded Utility Controls */}
             <div className="flex items-center gap-2 shrink-0">
+              <PwaInstallButton languageMode={languageMode} />
+
               <button
                 type="button"
                 onClick={() => setShowIpa((v) => !v)}
@@ -981,8 +1097,6 @@ export default function App() {
                 <Coffee className="w-3.5 h-3.5 shrink-0" />
                 <span>{languageMode === 'en' ? 'Buy a coffee' : 'Mời cà phê'}</span>
               </button>
-
-              <PwaInstallButton languageMode={languageMode} />
 
               <button
                 type="button"
@@ -1091,13 +1205,24 @@ export default function App() {
         <div className="max-w-6xl mx-auto w-full px-4 sm:px-6 pt-4">
           <div className="text-xs text-[#92400E] dark:text-amber-200 bg-[#FEF3C7]/70 dark:bg-amber-950/50 border border-[#FDE68A] dark:border-amber-800 rounded-xl px-4 py-2.5 flex items-center justify-between gap-3">
             <span>{authError}</span>
-            <button
-              type="button"
-              onClick={() => setAuthError(null)}
-              className="font-semibold hover:underline shrink-0"
-            >
-              {languageMode === 'en' ? 'Dismiss' : 'Đóng'}
-            </button>
+            <div className="flex items-center gap-3 shrink-0">
+              {user && !syncingCloud && (
+                <button
+                  type="button"
+                  onClick={() => void runCloudSync(user)}
+                  className="font-semibold underline underline-offset-2 hover:opacity-80"
+                >
+                  {languageMode === 'en' ? 'Retry sync' : 'Thử đồng bộ lại'}
+                </button>
+              )}
+              <button
+                type="button"
+                onClick={() => setAuthError(null)}
+                className="font-semibold hover:underline"
+              >
+                {languageMode === 'en' ? 'Dismiss' : 'Đóng'}
+              </button>
+            </div>
           </div>
         </div>
       )}
@@ -1377,6 +1502,8 @@ export default function App() {
         onClose={() => setDonateOpen(false)}
         languageMode={languageMode}
       />
+
+      <OfflineIndicator languageMode={languageMode} />
     </div>
   );
 }

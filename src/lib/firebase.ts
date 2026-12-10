@@ -14,6 +14,7 @@ import {
   getDocFromServer,
   getDocs,
   getFirestore,
+  initializeFirestore,
   limit,
   orderBy,
   query,
@@ -32,9 +33,33 @@ import type { NaturalVoiceId } from '../utils/speech';
 import type { EarnedBadge, SavedVocabWord } from '../utils/learningState';
 
 const app = initializeApp(firebaseConfig);
-export const db = getFirestore(app, firebaseConfig.firestoreDatabaseId);
+
+function createResilientFirestore() {
+  try {
+    return initializeFirestore(
+      app,
+      { experimentalAutoDetectLongPolling: true },
+      firebaseConfig.firestoreDatabaseId
+    );
+  } catch {
+    return getFirestore(app, firebaseConfig.firestoreDatabaseId);
+  }
+}
+
+export const db = createResilientFirestore();
 export const auth = getAuth(app);
 export const googleProvider = new GoogleAuthProvider();
+googleProvider.setCustomParameters({ prompt: 'select_account' });
+
+/**
+ * Detects embedded in-app browsers (Zalo, Facebook, Messenger, Instagram, TikTok, Line)
+ * where Google strictly blocks OAuth sign-in with `403 disallowed_useragent`.
+ */
+export function isInAppBrowser(): boolean {
+  if (typeof navigator === 'undefined') return false;
+  const ua = navigator.userAgent || '';
+  return /Zalo|FBAN|FBAV|FB_IAB|Instagram|Line\/|TikTok|BytedanceWebview|Musical_ly|; wv\)/i.test(ua);
+}
 
 export const ADMIN_EMAILS = [
   'hello.escapeless@gmail.com',
@@ -177,10 +202,11 @@ async function loadLegacyCompletedIds(uid: string, ownerQuery: boolean): Promise
   let cursor: QueryDocumentSnapshot<DocumentData> | null = null;
 
   // Safety bound: 20 pages * 500 = 10,000 documents.
+  // NOTE: Do NOT pair `where('userId', '==', uid)` with explicit `orderBy(documentId())`,
+  // because Firestore requires a composite index for equality + __name__ ordering.
   for (let page = 0; page < 20; page += 1) {
     const constraints: QueryConstraint[] = [
-      ...(ownerQuery ? [where('userId', '==', uid)] : []),
-      orderBy(documentId()),
+      ...(ownerQuery ? [where('userId', '==', uid)] : [orderBy(documentId())]),
       ...(cursor ? [startAfter(cursor)] : []),
       limit(PAGE),
     ];
@@ -225,16 +251,37 @@ export async function syncOrCreateUserProgress(
 ): Promise<CloudUserProgress> {
   const uid = user.uid;
   const userPath = `users/${uid}`;
-  const summaryPath = `users/${uid}/progress/${PROGRESS_SUMMARY_DOC}`;
   const userRef = doc(db, 'users', uid);
   const summaryRef = progressSummaryRef(uid);
   const localIds = normalizeCompletedIds(localFallback.completedIds);
+
+  // Ensure the Firebase Auth ID token is ready before Firestore queries fire
+  try {
+    await user.getIdToken();
+  } catch {
+    // Proceed anyway; Firestore will attach cached token if available
+  }
 
   let profileSnap;
   try {
     profileSnap = await getDoc(userRef);
   } catch (error) {
-    handleFirestoreError(error, OperationType.GET, userPath);
+    const msg = error instanceof Error ? error.message.toLowerCase() : '';
+    const isTransient =
+      msg.includes('offline') ||
+      msg.includes('unavailable') ||
+      msg.includes('network') ||
+      msg.includes('deadline');
+    if (isTransient) {
+      await new Promise((r) => setTimeout(r, 600));
+      try {
+        profileSnap = await getDoc(userRef);
+      } catch (retryError) {
+        handleFirestoreError(retryError, OperationType.GET, userPath);
+      }
+    } else {
+      handleFirestoreError(error, OperationType.GET, userPath);
+    }
   }
 
   if (!profileSnap.exists()) {
@@ -256,31 +303,52 @@ export async function syncOrCreateUserProgress(
         ? Math.round(localFallback.placementScore)
         : null;
 
-    // Profile + full progress summary are created atomically in one batch,
-    // so every lesson studied before signing in is migrated (no 20-item cap).
+    const profilePayload = {
+      userId: uid,
+      displayName: sanitizeDisplayName(user.displayName),
+      ...(cleanEmail ? { email: cleanEmail } : {}),
+      preferredVoice: initialVoice,
+      languageMode: initialLang,
+      completedCount: clampCompletedCount(localIds.length),
+      currentLessonId: initialLesson,
+      ...(safeWeek !== null ? { recommendedWeek: safeWeek } : {}),
+      ...(safeScore !== null ? { placementScore: safeScore } : {}),
+      createdAt: serverTimestamp(),
+      updatedAt: serverTimestamp(),
+    };
+
+    // Profile + full progress summary are created atomically in one batch.
+    // If older deployed Firestore rules don't allow /progress/summary yet,
+    // gracefully fall back to creating the core /users/{uid} profile doc.
     try {
       const batch = writeBatch(db);
-      batch.set(userRef, {
-        userId: uid,
-        displayName: sanitizeDisplayName(user.displayName),
-        ...(cleanEmail ? { email: cleanEmail } : {}),
-        preferredVoice: initialVoice,
-        languageMode: initialLang,
-        completedCount: clampCompletedCount(localIds.length),
-        currentLessonId: initialLesson,
-        ...(safeWeek !== null ? { recommendedWeek: safeWeek } : {}),
-        ...(safeScore !== null ? { placementScore: safeScore } : {}),
-        createdAt: serverTimestamp(),
-        updatedAt: serverTimestamp(),
-      });
+      batch.set(userRef, profilePayload);
       batch.set(summaryRef, {
         userId: uid,
         completedIds: localIds,
         updatedAt: serverTimestamp(),
       });
       await batch.commit();
-    } catch (error) {
-      handleFirestoreError(error, OperationType.CREATE, userPath);
+    } catch {
+      try {
+        await setDoc(userRef, profilePayload);
+      } catch (fallbackError) {
+        // Legacy rules compatibility: retry with core fields only (without optional email/placement fields)
+        try {
+          await setDoc(userRef, {
+            userId: uid,
+            displayName: sanitizeDisplayName(user.displayName),
+            preferredVoice: initialVoice,
+            languageMode: initialLang,
+            completedCount: clampCompletedCount(localIds.length),
+            currentLessonId: initialLesson,
+            createdAt: serverTimestamp(),
+            updatedAt: serverTimestamp(),
+          });
+        } catch {
+          handleFirestoreError(fallbackError, OperationType.CREATE, userPath);
+        }
+      }
     }
 
     return {
@@ -310,23 +378,24 @@ export async function syncOrCreateUserProgress(
   }
 
   // 1 read: the whole completion list lives in a single summary document.
-  let summarySnap;
+  let summarySnap: Awaited<ReturnType<typeof getDoc>> | null = null;
+  let summaryReadable = true;
   try {
     summarySnap = await getDoc(summaryRef);
-  } catch (error) {
-    handleFirestoreError(error, OperationType.GET, summaryPath);
+  } catch {
+    summaryReadable = false;
   }
 
-  let cloudIds: string[];
-  if (summarySnap.exists()) {
-    const raw = summarySnap.data().completedIds;
+  let cloudIds: string[] = [];
+  if (summarySnap && summarySnap.exists()) {
+    const raw = (summarySnap.data() as Record<string, unknown>).completedIds;
     cloudIds = normalizeCompletedIds(Array.isArray(raw) ? raw : []);
   } else {
-    // One-time migration from legacy per-lesson documents.
+    // One-time migration from legacy per-lesson documents (non-fatal if empty/unindexed).
     try {
       cloudIds = await loadLegacyCompletedIds(uid, true);
-    } catch (error) {
-      handleFirestoreError(error, OperationType.LIST, `users/${uid}/lessonProgress`);
+    } catch {
+      cloudIds = [];
     }
   }
 
@@ -337,10 +406,10 @@ export async function syncOrCreateUserProgress(
     typeof profileData.completedCount === 'number' ? profileData.completedCount : -1;
   const mergedCount = clampCompletedCount(merged.length);
 
-  if (!summarySnap.exists() || localOnly.length > 0 || storedCount !== mergedCount) {
+  if (summaryReadable && (!summarySnap?.exists() || localOnly.length > 0 || storedCount !== mergedCount)) {
     try {
       const batch = writeBatch(db);
-      if (!summarySnap.exists()) {
+      if (!summarySnap?.exists()) {
         batch.set(summaryRef, {
           userId: uid,
           completedIds: merged,
@@ -360,8 +429,18 @@ export async function syncOrCreateUserProgress(
         });
       }
       await batch.commit();
-    } catch (error) {
-      handleFirestoreError(error, OperationType.WRITE, summaryPath);
+    } catch {
+      // If summary write failed due to legacy rules, still attempt updating profile count
+      if (storedCount !== mergedCount) {
+        try {
+          await updateDoc(userRef, {
+            completedCount: mergedCount,
+            updatedAt: serverTimestamp(),
+          });
+        } catch {
+          // Non-blocking: localStorage keeps progress safely on device
+        }
+      }
     }
   }
 
@@ -420,7 +499,16 @@ export async function saveLessonCompletionCloud(params: {
     });
     await batch.commit();
   } catch (error) {
-    handleFirestoreError(error, OperationType.WRITE, summaryPath);
+    // Fallback if older deployed rules don't include /progress/summary yet
+    try {
+      await updateDoc(doc(db, 'users', uid), {
+        completedCount: clampCompletedCount(params.totalCompletedCount),
+        currentLessonId: nextLessonId,
+        updatedAt: serverTimestamp(),
+      });
+    } catch {
+      handleFirestoreError(error, OperationType.WRITE, summaryPath);
+    }
   }
 }
 
