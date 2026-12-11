@@ -5,30 +5,13 @@
  * "middle dot", square brackets, or raw IPA transcription symbols.
  */
 
-const SLOT_FILLERS_EN: Record<string, string> = {
-  // People & identity
-  'family member': 'older brother',
-  'family member / friend': 'older brother',
-  name: 'Minh',
-  'your name': 'Linh',
-  person: 'my manager',
-  people: 'some old friends',
-  colleague: 'Minh',
-  client: 'our client',
-  partner: 'our partner',
-  stakeholder: 'our key stakeholder',
-  stakeholders: 'our key stakeholders',
-  customer: 'the customer',
-  role: 'product manager',
-  job: 'software engineer',
-  'your job': 'marketing specialist',
-  workplace: 'a tech company',
-  'your workplace': 'a tech company in Ho Chi Minh City',
-  company: 'our company',
-  team: 'the product team',
-  department: 'the engineering team',
-
-  // Pronouns & grammar slots
+/**
+ * ONLY genuine non-word grammar/placeholder labels belong here.
+ * NEVER put normal English vocabulary words (like "premise", "trade-off",
+ * "caveat", "takeaway", "symptom", "root cause", "time", "scope", etc.) here,
+ * because lessons wrap real target vocabulary in [brackets] for emphasis.
+ */
+const GRAMMAR_SLOT_FILLERS_EN: Record<string, string> = {
   'he/she': 'he',
   'she/he': 'she',
   'him/her': 'him',
@@ -38,150 +21,66 @@ const SLOT_FILLERS_EN: Record<string, string> = {
   'is/are': 'is',
   'was/were': 'was',
   'has/have': 'has',
-  'singular': 'desk',
-  'plural': 'chairs',
-  'noun': 'project',
+  'your name': 'Linh',
+  'your job': 'marketing specialist',
+  'your workplace': 'a tech company in Ho Chi Minh City',
+  'family member': 'older brother',
+  'family member / friend': 'older brother',
+  'work task': 'finish the weekly report',
+  'past action': 'went to the park with my friends',
+  'past verb': 'finished the report',
+  'verb-ed': 'visited my parents',
+  'base verb': 'check the details',
+  'v-ing': 'reading books',
   'plural noun': 'reports',
   'uncountable noun': 'information',
-  'adj': 'practical',
-  'adjective': 'clear',
-  'adverb': 'carefully',
-  'verb': 'finish',
-  'base verb': 'check the details',
-  'verb-ed': 'visited my parents',
-  'past verb': 'finished the report',
-  'past action': 'went to the park with my friends',
-  'v-ing': 'working together',
-  'v3': 'completed the task',
-  'v2': 'finished early',
-  'preposition': 'next to the window',
-  'subject': 'our team',
-  'object': 'the updated plan',
-  'clause': 'we review the numbers carefully',
-
-  // Things, places, shopping & daily life
-  item: 'jacket',
-  product: 'laptop',
-  food: 'beef noodles',
-  dish: 'grilled chicken',
-  drink: 'iced coffee',
-  color: 'navy blue',
-  size: 'medium',
-  place: 'nearest subway station',
-  location: 'city center',
-  landmark: 'central post office',
-  city: 'Da Nang',
-  country: 'Japan',
-  floor: 'third floor',
-  room: 'meeting room',
-  hobby: 'reading books',
-  activity: 'going for a morning walk',
-  sport: 'badminton',
-  weather: 'sunny and breezy',
-  symptom: 'a mild headache',
-  medicine: 'some cough syrup',
-
-  // Time, dates & numbers
-  number: 'twenty-five',
-  price: 'forty dollars',
-  amount: 'ten percent',
-  percent: 'fifteen percent',
-  time: 'three o’clock',
-  day: 'Friday',
-  date: 'next Monday',
-  duration: 'twenty minutes',
-  deadline: 'Thursday afternoon',
-  schedule: 'Tuesday morning',
-  frequency: 'twice a week',
   'time frame': 'two weeks',
-  timeframe: 'two weeks',
-  timeline: 'next quarter',
-
-  // Work, communication & B1-C1 discussion slots
-  action: 'send me the file',
-  'work task': 'finish the weekly report',
-  task: 'the client proposal',
-  'task a': 'the design review',
-  'task b': 'the final presentation',
-  topic: 'our launch timeline',
-  issue: 'the delivery delay',
-  problem: 'the slow checkout process',
-  cause: 'an outdated server setting',
-  'root cause': 'an outdated server setting',
-  reason: 'we want to keep quality high',
-  solution: 'splitting the rollout into two phases',
-  fix: 'a quick software patch',
-  workaround: 'a temporary manual check',
-  steps: 'export the report and share it by noon',
-  process: 'manual approval',
-  disruption: 'a brief network outage',
-  scope: 'our checkout page',
-  impact: 'faster customer onboarding',
-  outcome: 'steady quarterly growth',
-  result: 'a twenty percent drop in errors',
-  benefit: 'clearer team communication',
-  risk: 'missing the Friday launch',
-  'trade-off': 'extending the timeline by two days',
-  concern: 'the tight budget',
-  caveat: 'we need final sign-off first',
-  concession: 'keeping the core features unchanged',
-  counterpoint: 'the upfront cost is still significant',
-  counterargument: 'that the upfront cost is still significant',
-  stance: 'a phased launch is safer',
-  premise: 'customer trust comes first',
-  conclusion: 'we should prioritize reliability this quarter',
-  summary: 'we are on track for Friday',
-  takeaway: 'clear communication prevents costly rework',
-  goal: 'improving response time by thirty percent',
-  milestone: 'the beta release',
-  metric: 'weekly retention',
-  idea: 'running a small pilot first',
-  evidence: 'last month’s user survey',
-  fact: 'most users log in on mobile',
-  clue: 'the sudden drop in traffic',
-  paraphrase: 'we need a simpler onboarding flow',
-  'point 1': 'clear scope',
-  'point 2': 'realistic deadlines',
-  'option a': 'Option A',
-  'option b': 'Option B',
-  a: 'speed',
-  b: 'quality',
-  x: 'the new workflow',
-  y: 'faster results',
-  z: 'lower costs',
-  '…': 'the next step',
-  '...': 'the next step',
+  'future plan': 'speak English confidently at work',
+  'new time': 'Thursday at 2 p.m.',
+  'day and time': 'Thursday at 2 p.m.',
+  'color + type': 'black carry-on',
 };
+
+const GRAMMAR_CHOICE_SKIP_RE =
+  /^(adj|adjective|adv|adverb|verb|base verb|noun|plural noun|uncountable noun|singular|plural|clause|subject|object|preposition|v-ing|v1|v2|v3|s|v|o|c|n|time\/place|place|time)$/i;
 
 const SLOT_FILLERS_VI: Record<string, string> = {
   'người thân / bạn': 'anh trai',
   'người thân': 'anh trai',
-  tên: 'Minh',
   'tên của bạn': 'Linh',
-  'món đồ': 'chiếc áo khoác',
-  'địa điểm': 'nhà ga gần nhất',
-  'số': '25',
-  'thời gian': '3 giờ chiều',
-  'giờ': '3 giờ chiều',
-  'ngày': 'thứ Sáu',
-  'hành động': 'gửi cho mình tệp tài liệu',
-  'vấn đề': 'việc giao hàng chậm',
-  'nguyên nhân': 'cấu hình máy chủ cũ',
-  'quy trình': 'khâu duyệt thủ công',
-  'lý do': 'chúng ta muốn giữ chất lượng ổn định',
-  'sự cố': 'sự cố mạng ngắn',
-  'phạm vi': 'trang thanh toán',
-  'các bước': 'xuất báo cáo và gửi trước buổi trưa',
+  'đất nước / quê quán': 'Việt Nam',
+  'số tuổi': '26',
+  'công ty/nơi làm': 'một công ty công nghệ',
+  'lĩnh vực': 'marketing',
+  'món ăn / đồ uống': 'cà phê sữa đá',
 };
 
+const NON_ARTICLE_NEXT_WORD_RE =
+  /^(and|or|is|are|was|were|has|have|had|can|will|would|could|should|may|might|to|in|on|at|of|for|with|vs|versus|offers|works|looks|feels|seems|means|helps)$/i;
+
 function fixIndefiniteArticles(sentence: string): string {
-  return sentence.replace(/\b(a|A)\s+([aeiouAEIOU][a-zA-Z]*)/g, (match, art: string, word: string) => {
-    // Keep "a" before words pronounced with /juː/ or /w/ sound (university, user, one, European, useful, unit)
-    if (/^(uni|use|usu|eur|one|once)/i.test(word)) {
-      return match;
+  let out = sentence.replace(
+    /(^|[\s([{"'“—–:;])(a|A)\s+([aeiouAEIOU][a-zA-Z']*)/g,
+    (match, prefix: string, art: string, word: string) => {
+      // Never turn label "A" (Option A is..., between A and B, A is faster) into "An"
+      if (NON_ARTICLE_NEXT_WORD_RE.test(word)) {
+        return match;
+      }
+      if (art === 'A' && prefix !== '' && !/[.!?—–:;]\s*$/.test(prefix)) {
+        return match;
+      }
+      // Keep "a" before /juː/ or /w/ sounds (university, user, one, European, useful, unit)
+      if (/^(uni|use|usu|eur|one|once|utensil|uk)/i.test(word)) {
+        return match;
+      }
+      return `${prefix}${art === 'A' ? 'An' : 'an'} ${word}`;
     }
-    return `${art === 'A' ? 'An' : 'an'} ${word}`;
-  });
+  );
+  // Clean accidental duplicate articles ("an a", "the an", "a a")
+  out = out
+    .replace(/\b(the)\s+(a|an)\b/gi, '$1')
+    .replace(/\b(a|an)\s+(a|an|the)\b/gi, '$2');
+  return out;
 }
 
 function resolveBracketSlotEn(rawInner: string): string {
@@ -189,37 +88,37 @@ function resolveBracketSlotEn(rawInner: string): string {
   if (!trimmed) return '';
 
   const lowerFull = trimmed.toLowerCase();
-  if (SLOT_FILLERS_EN[lowerFull]) {
-    return SLOT_FILLERS_EN[lowerFull];
+  if (GRAMMAR_SLOT_FILLERS_EN[lowerFull]) {
+    return GRAMMAR_SLOT_FILLERS_EN[lowerFull];
   }
 
-  // If the slot offers slash choices (e.g. "[one brother / two sisters]", "[left / right]"),
-  // pick the first natural choice and resolve it if it's itself a meta-label.
+  // If the slot offers slash choices (e.g. "[one brother / two sisters]", "[adjective/late]"),
+  // prefer the first concrete word choice (skipping raw grammar labels like "adjective" or "verb").
   if (trimmed.includes('/')) {
-    const firstChoice = trimmed.split('/')[0].trim();
-    const firstLower = firstChoice.toLowerCase();
-    if (SLOT_FILLERS_EN[firstLower]) {
-      return SLOT_FILLERS_EN[firstLower];
+    const parts = trimmed
+      .split('/')
+      .map((p) => p.replace(/…|\.\.\./g, '').trim())
+      .filter(Boolean);
+    const concrete = parts.find((p) => !GRAMMAR_CHOICE_SKIP_RE.test(p)) || parts[0] || '';
+    const lowerConcrete = concrete.toLowerCase();
+    if (GRAMMAR_SLOT_FILLERS_EN[lowerConcrete]) {
+      return GRAMMAR_SLOT_FILLERS_EN[lowerConcrete];
     }
-    return firstChoice.replace(/…|\.\.\./g, '').trim();
+    return concrete;
   }
 
-  // Handle patterns like "[went to…]" -> "went to the park"
+  // Handle ellipsis inside brackets like "[went to…]" -> strip ellipsis cleanly
   if (/[…]|\.\.\./.test(trimmed)) {
-    const cleaned = trimmed.replace(/[…]|\.\.\./g, '').trim();
-    if (!cleaned) return 'the next step';
-    if (/^went to$/i.test(cleaned)) return 'went to the park';
-    return cleaned;
+    return trimmed.replace(/[…]|\.\.\./g, '').trim();
   }
 
-  // Concrete word or phrase placed inside brackets for emphasis (e.g. "[father]", "[58]", "[high-context]")
+  // Concrete word or phrase placed inside brackets for emphasis (e.g. "[trade-off]", "[root cause]", "[exercise]")
   return trimmed;
 }
 
 /**
- * Turns a reusable sentence-pattern template containing `[slot]` placeholders
- * into a concrete, natural English example sentence suitable for display,
- * ProsodyGuide rhythm hints, and natural TTS audio.
+ * Turns a reusable sentence-pattern template containing `[word]` highlights or
+ * simple `[choice A / choice B]` brackets into a clean, natural English sentence.
  */
 export function instantiatePatternTemplate(template: string): string {
   if (!template) return '';
@@ -228,21 +127,25 @@ export function instantiatePatternTemplate(template: string): string {
   // Remove leading bracketed metadata tags like "[W197]" if any ever appear
   result = result.replace(/^\[W\d+(?:\/\d+)?\]\s*/i, '');
 
-  // Replace every [slot] with a concrete natural filler
+  // Replace every [slot] with its concrete word/choice
   result = result.replace(/\[([^\]]+)\]/g, (_m, inner: string) => resolveBracketSlotEn(inner));
 
-  // Fix "a/an" left outside brackets
+  // Fix "a/an" and pronouns left outside brackets
   result = result.replace(/\ba\s*\/\s*an\b/gi, 'a');
   result = result.replace(/\bhe\s*\/\s*she\b/gi, (m) => (m[0] === 'H' ? 'He' : 'he'));
   result = result.replace(/\bshe\s*\/\s*he\b/gi, (m) => (m[0] === 'S' ? 'She' : 'she'));
   result = result.replace(/\bhim\s*\/\s*her\b/gi, 'him');
   result = result.replace(/\bhis\s*\/\s*her\b/gi, (m) => (m[0] === 'H' ? 'His' : 'his'));
 
-  // Fix a vs an after slot instantiation
+  // Remove formula '+' signs left between chunks
+  result = result.replace(/\s*\+\s*/g, ' ');
+
+  // Fix a vs an safely after instantiation
   result = fixIndefiniteArticles(result);
 
-  // Clean up spacing around punctuation
+  // Clean up spacing around punctuation & stray double periods
   result = result
+    .replace(/\.\.(?!\.)/g, '.')
     .replace(/\s+([,.;:!?])/g, '$1')
     .replace(/\s{2,}/g, ' ')
     .trim();
@@ -251,25 +154,72 @@ export function instantiatePatternTemplate(template: string): string {
 }
 
 /**
- * Cleans bracketed Vietnamese pattern translations (e.g. "Đây là [người thân / bạn] của mình, [Tên].")
- * so they read cleanly alongside the instantiated English example.
+ * Cleans bracketed Vietnamese pattern translations (e.g. "Bạn có thường [tập thể dục] không?")
+ * so they read naturally alongside the English example.
  */
 export function cleanPatternExampleVi(rawVi: string): string {
-  if (!rawVi || !/[\[\]]/.test(rawVi)) return rawVi;
+  if (!rawVi) return rawVi;
   return rawVi
     .replace(/\[([^\]]+)\]/g, (_m, inner: string) => {
       const trimmed = inner.trim();
       const lower = trimmed.toLowerCase();
       if (SLOT_FILLERS_VI[lower]) return SLOT_FILLERS_VI[lower];
       if (trimmed.includes('/')) {
-        const first = trimmed.split('/')[0].trim();
-        return SLOT_FILLERS_VI[first.toLowerCase()] || first;
+        const parts = trimmed
+          .split('/')
+          .map((p) => p.trim())
+          .filter(Boolean);
+        const concrete =
+          parts.find((p) => !/^(tính từ|danh từ|động từ|trạng từ|mệnh đề)$/i.test(p)) ||
+          parts[0] ||
+          '';
+        return SLOT_FILLERS_VI[concrete.toLowerCase()] || concrete;
       }
       return trimmed;
     })
+    .replace(/\s*\+\s*/g, ' ')
     .replace(/\s+([,.;:!?])/g, '$1')
     .replace(/\s{2,}/g, ' ')
     .trim();
+}
+
+/**
+ * Formats a pattern template for subtle UI display as a reusable structure guide,
+ * removing raw bracket noise when it's just vocabulary emphasis.
+ */
+export function formatPatternTemplateForDisplay(template: string, exampleEn: string): string | null {
+  const cleanRaw = template.trim();
+  if (!cleanRaw) return null;
+  const stripped = cleanRaw.replace(/[\[\]]/g, '').replace(/\s{2,}/g, ' ').trim();
+  if (stripped.toLowerCase() === exampleEn.trim().toLowerCase()) {
+    return null;
+  }
+  return cleanRaw;
+}
+
+const FORMULA_EN_RE =
+  /\s\+\s|\.\.\.|…|\b(S\s*\+|V-ing|V3|V2|V\(s\/es\)|to-V|adj-er)\b|\[(verb|base verb|verb-ed|past verb|past action|v-ing|v3|v2|v1|adj|adjective|adjective\/late|adverb|noun|plural noun|uncountable noun|singular|plural|subject|object|clause|preposition|time|time\/place|time \/ day|day \/ time|place|landmark|floor|item|action|work task|device|host|hair|color \/ size|color \+ type|present|past|future|future plan|new time|day and time|pros|con|rating \+ recommendation|anecdote \+ stat|data \+ driver|pilot \+ ROI|handoff \+ escalation|fact \+ next update|BLUF|Hook|Bookend close|focus|past result|past event|silos|x|y|z|a|b|…|\.\.\.|name|people|city|day|reason|activity|particle|noun\/v-ing|verb\/noun|đất nước[^\]]*|công ty[^\]]*|món ăn[^\]]*|lĩnh vực|số tuổi|tên[^\]]*|giờ|thứ|hành động|món|thứ mình muốn)\]/i;
+
+const FORMULA_VI_RE =
+  /\s\+\s|\.\.\.|…|(?:tính từ|danh từ|động từ|trạng từ|mệnh đề|tân ngữ|chủ ngữ|chủ thể|thường làm gì|vào lúc nào|cái chiếc|một hành động|việc A|việc B|hiện tại\.|quá khứ\.|tương lai\.|kế hoạch\.|kết quả quá khứ|số sao|màu \+ loại|BLUF|V-ing|V3|V2|nhóm V-ing|từ kích hoạt|trợ động từ|đại từ bắt buộc|khung \d|phản xạ nhanh đúng từ khóa|phối hợp linh hoạt|giờ cũ|giờ mới|cái thiết bị|màu\/cỡ|tầng …|một vật ở vị trí|nhiều vật ở vị trí)/i;
+
+const XY_PLACEHOLDER_RE = /(?:^|[\s(,;:'"“])(?:X|Y|Z)(?:$|[\s).,;:?!'"”])/;
+
+/**
+ * Detects whether a pattern's English or Vietnamese text is still an abstract
+ * grammar formula, skeleton with `...`, `[X]/[Y]` placeholder, or meta-Vietnamese
+ * rather than a complete, natural real-world example sentence.
+ */
+export function isFormulaOrIncompletePattern(
+  rawTemplate: string,
+  exampleEn: string,
+  exampleVi: string
+): boolean {
+  if (!exampleEn.trim() || !exampleVi.trim()) return true;
+  if (FORMULA_EN_RE.test(rawTemplate) || FORMULA_EN_RE.test(exampleEn)) return true;
+  if (FORMULA_VI_RE.test(exampleVi)) return true;
+  if (XY_PLACEHOLDER_RE.test(exampleEn) || XY_PLACEHOLDER_RE.test(exampleVi)) return true;
+  return false;
 }
 
 const PHONEME_SPOKEN_MAP: Record<string, string> = {

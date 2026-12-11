@@ -707,13 +707,13 @@ export const VocabNotebook: React.FC<VocabNotebookProps> = ({
                 </div>
 
                 {flipped ? (
-                  <div className="pt-5 border-t border-slate-100 dark:border-slate-800 w-full space-y-2">
+                  <div className="pt-5 border-t border-slate-100 dark:border-slate-800 w-full space-y-2.5">
                     <p className="text-base sm:text-lg font-semibold text-slate-900 dark:text-white">
                       {activeCard.meaningVi}
                     </p>
                     {activeCard.exampleEn && (
-                      <div className="space-y-1">
-                        <p className="text-sm text-slate-700 dark:text-slate-200">
+                      <div className="space-y-1.5">
+                        <p className="text-sm text-slate-700 dark:text-slate-200 leading-relaxed">
                           “{activeCard.exampleEn}”
                         </p>
                         {activeCard.exampleVi && (
@@ -721,6 +721,19 @@ export const VocabNotebook: React.FC<VocabNotebookProps> = ({
                             {activeCard.exampleVi}
                           </p>
                         )}
+                        <button
+                          type="button"
+                          onClick={(e) => {
+                            e.stopPropagation();
+                            speakText(activeCard.exampleEn, { rate: 1.0, speaker: 'A' });
+                          }}
+                          className="inline-flex items-center gap-1.5 mt-1 px-3 py-1.5 text-xs font-medium text-slate-600 dark:text-slate-300 bg-slate-100 dark:bg-slate-800 hover:bg-slate-200 dark:hover:bg-slate-700 rounded-lg transition-colors"
+                        >
+                          <Volume2 className="w-3.5 h-3.5 shrink-0" />
+                          <span>
+                            {languageMode === 'en' ? 'Listen to example' : 'Nghe câu ví dụ'}
+                          </span>
+                        </button>
                       </div>
                     )}
                   </div>

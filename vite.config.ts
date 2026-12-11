@@ -47,9 +47,24 @@ export default defineConfig(() => {
         },
         workbox: {
           globPatterns: ['**/*.{js,css,html,ico,png,svg,woff,woff2}'],
+          globIgnores: ['**/assets/aistudio/**', '**/assets/stage*.js'],
           maximumFileSizeToCacheInBytes: 6 * 1024 * 1024,
-          navigateFallbackDenylist: [/^\/api\//, /^\/__\//],
+          navigateFallbackDenylist: [/^\/api\//, /^\/__\//, /^\/\.netlify\//],
           runtimeCaching: [
+            {
+              urlPattern: /\/assets\/stage[A-Z0-9]+-[A-Za-z0-9_-]+\.js$/i,
+              handler: 'CacheFirst',
+              options: {
+                cacheName: 'curriculum-stages-cache',
+                expiration: {
+                  maxEntries: 10,
+                  maxAgeSeconds: 60 * 60 * 24 * 30,
+                },
+                cacheableResponse: {
+                  statuses: [0, 200],
+                },
+              },
+            },
             {
               urlPattern: /^https:\/\/fonts\.googleapis\.com\/.*/i,
               handler: 'CacheFirst',
@@ -81,13 +96,13 @@ export default defineConfig(() => {
           ],
         },
         devOptions: {
-          enabled: true,
+          enabled: false,
           type: 'module',
         },
       }),
       // Copies src/assets into dist/ so root-relative URLs like
       // "/src/assets/images/..." (e.g. generate_image output) still resolve
-      // in production builds. Do not remove.
+      // in production builds, and strips temporary AI Studio chat uploads.
       {
         name: 'copy-unbundled-src-assets',
         apply: 'build',
@@ -100,6 +115,10 @@ export default defineConfig(() => {
           const distAssets = path.resolve(distDir, 'src/assets');
           if (fs.existsSync(distDir) && fs.existsSync(srcAssets)) {
             fs.cpSync(srcAssets, distAssets, {recursive: true, force: true});
+          }
+          const distChatUploads = path.resolve(distDir, 'assets/aistudio');
+          if (fs.existsSync(distChatUploads)) {
+            fs.rmSync(distChatUploads, {recursive: true, force: true});
           }
         },
       },

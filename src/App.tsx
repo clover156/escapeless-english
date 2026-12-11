@@ -18,6 +18,7 @@ import {
   Bookmark,
   Coffee,
   Eye,
+  Heart,
   Layers,
   Loader2,
   Lock,
@@ -601,16 +602,19 @@ export default function App() {
   // - Placed at Week W (via placement test or admin assignment) -> all weeks before W are unlocked
   // - Day 1 of every published week (Weeks 1–25) -> open so learners can start their placed or chosen week
   // - Day N (N > 1) -> unlocks automatically once Day N-1 in that week is completed
-  const isLessonUnlocked = (lesson: LessonDay): boolean => {
+  const isDayUnlocked = (weekNumber: number, dayNumber: number): boolean => {
     if (userIsAdmin || previewAllUnlocked) return true;
     const effectiveStartWeek = cloudStartWeek ?? placementResult?.recommendedWeek ?? 1;
-    if (lesson.weekNumber < effectiveStartWeek) {
+    if (weekNumber < effectiveStartWeek) {
       return true;
     }
-    if (lesson.dayNumber <= 1) return true;
-    const prevId = getLessonId(lesson.weekNumber, lesson.dayNumber - 1);
+    if (dayNumber <= 1) return true;
+    const prevId = getLessonId(weekNumber, dayNumber - 1);
     return completedIds.includes(prevId);
   };
+
+  const isLessonUnlocked = (lesson: LessonDay): boolean =>
+    isDayUnlocked(lesson.weekNumber, lesson.dayNumber);
 
   const handleApplyPlacement = (result: PlacementResult, startLessonNow: boolean) => {
     setPlacementResult(result);
@@ -871,11 +875,15 @@ export default function App() {
               }}
               className={`inline-flex items-center gap-2 px-3.5 py-2 rounded-full transition-colors whitespace-nowrap shrink-0 ${
                 route === 'overview'
-                  ? 'bg-[#18181B] dark:bg-white text-white dark:text-slate-950 font-semibold'
-                  : 'text-slate-600 dark:text-slate-300 hover:text-slate-900 dark:hover:text-white hover:bg-slate-100/80 dark:hover:bg-slate-800/70'
+                  ? 'bg-[#00897B] text-white font-semibold shadow-2xs'
+                  : 'text-slate-700 dark:text-slate-200 hover:text-slate-950 dark:hover:text-white hover:bg-slate-100/80 dark:hover:bg-slate-800/70'
               }`}
             >
-              <Map className="w-4 h-4 shrink-0" />
+              <Map
+                className={`w-4 h-4 shrink-0 ${
+                  route === 'overview' ? 'text-white' : 'text-[#00897B] dark:text-emerald-400'
+                }`}
+              />
               <span>{languageMode === 'en' ? 'Roadmap' : 'Lộ trình'}</span>
             </button>
 
@@ -884,11 +892,15 @@ export default function App() {
               onClick={() => openLesson(selectedLessonId)}
               className={`inline-flex items-center gap-2 px-3.5 py-2 rounded-full transition-colors whitespace-nowrap shrink-0 ${
                 route === 'lesson'
-                  ? 'bg-[#18181B] dark:bg-white text-white dark:text-slate-950 font-semibold'
-                  : 'text-slate-600 dark:text-slate-300 hover:text-slate-900 dark:hover:text-white hover:bg-slate-100/80 dark:hover:bg-slate-800/70'
+                  ? 'bg-[#00897B] text-white font-semibold shadow-2xs'
+                  : 'text-slate-700 dark:text-slate-200 hover:text-slate-950 dark:hover:text-white hover:bg-slate-100/80 dark:hover:bg-slate-800/70'
               }`}
             >
-              <BookOpen className="w-4 h-4 shrink-0" />
+              <BookOpen
+                className={`w-4 h-4 shrink-0 ${
+                  route === 'lesson' ? 'text-white' : 'text-sky-600 dark:text-sky-400'
+                }`}
+              />
               <span>{languageMode === 'en' ? 'Today’s Lesson' : 'Bài hôm nay'}</span>
             </button>
 
@@ -897,16 +909,27 @@ export default function App() {
               onClick={() => navigateRoute('vocab')}
               className={`inline-flex items-center gap-2 px-3.5 py-2 rounded-full transition-colors whitespace-nowrap shrink-0 ${
                 route === 'vocab'
-                  ? 'bg-[#18181B] dark:bg-white text-white dark:text-slate-950 font-semibold'
-                  : 'text-slate-600 dark:text-slate-300 hover:text-slate-900 dark:hover:text-white hover:bg-slate-100/80 dark:hover:bg-slate-800/70'
+                  ? 'bg-[#00897B] text-white font-semibold shadow-2xs'
+                  : 'text-slate-700 dark:text-slate-200 hover:text-slate-950 dark:hover:text-white hover:bg-slate-100/80 dark:hover:bg-slate-800/70'
               }`}
             >
-              <Bookmark className="w-4 h-4 shrink-0" />
-              <span>
-                {languageMode === 'en'
-                  ? `Notebook${savedWords.length > 0 ? ` (${savedWords.length})` : ''}`
-                  : `Sổ từ${savedWords.length > 0 ? ` (${savedWords.length})` : ''}`}
-              </span>
+              <Bookmark
+                className={`w-4 h-4 shrink-0 ${
+                  route === 'vocab' ? 'text-white' : 'text-amber-500 dark:text-amber-400'
+                }`}
+              />
+              <span>{languageMode === 'en' ? 'Notebook' : 'Sổ từ'}</span>
+              {savedWords.length > 0 && (
+                <span
+                  className={`inline-flex items-center justify-center min-w-[20px] h-5 px-1.5 rounded-full text-[11px] font-mono font-bold tabular-nums leading-none transition-colors ${
+                    route === 'vocab'
+                      ? 'bg-white text-[#00796B]'
+                      : 'bg-amber-500 text-white shadow-2xs'
+                  }`}
+                >
+                  {savedWords.length}
+                </span>
+              )}
             </button>
 
             <button
@@ -914,11 +937,15 @@ export default function App() {
               onClick={() => openCardsForLesson(selectedLessonId)}
               className={`inline-flex items-center gap-2 px-3.5 py-2 rounded-full transition-colors whitespace-nowrap shrink-0 ${
                 route === 'cards'
-                  ? 'bg-[#18181B] dark:bg-white text-white dark:text-slate-950 font-semibold'
-                  : 'text-slate-600 dark:text-slate-300 hover:text-slate-900 dark:hover:text-white hover:bg-slate-100/80 dark:hover:bg-slate-800/70'
+                  ? 'bg-[#00897B] text-white font-semibold shadow-2xs'
+                  : 'text-slate-700 dark:text-slate-200 hover:text-slate-950 dark:hover:text-white hover:bg-slate-100/80 dark:hover:bg-slate-800/70'
               }`}
             >
-              <Layers className="w-4 h-4 shrink-0" />
+              <Layers
+                className={`w-4 h-4 shrink-0 ${
+                  route === 'cards' ? 'text-white' : 'text-violet-600 dark:text-violet-400'
+                }`}
+              />
               <span>{languageMode === 'en' ? 'Study Cards' : 'Thẻ ôn tập'}</span>
             </button>
 
@@ -931,11 +958,15 @@ export default function App() {
                 }}
                 className={`inline-flex items-center gap-2 px-3.5 py-2 rounded-full transition-colors whitespace-nowrap shrink-0 ${
                   route === 'admin'
-                    ? 'bg-[#18181B] dark:bg-white text-white dark:text-slate-950 font-semibold'
-                    : 'text-slate-600 dark:text-slate-300 hover:text-slate-900 dark:hover:text-white hover:bg-slate-100/80 dark:hover:bg-slate-800/70'
+                    ? 'bg-[#00897B] text-white font-semibold shadow-2xs'
+                    : 'text-slate-700 dark:text-slate-200 hover:text-slate-950 dark:hover:text-white hover:bg-slate-100/80 dark:hover:bg-slate-800/70'
                 }`}
               >
-                <Shield className="w-4 h-4 shrink-0" />
+                <Shield
+                  className={`w-4 h-4 shrink-0 ${
+                    route === 'admin' ? 'text-white' : 'text-rose-500 dark:text-rose-400'
+                  }`}
+                />
                 <span>{languageMode === 'en' ? 'Admin' : 'Quản trị'}</span>
               </button>
             )}
@@ -963,7 +994,7 @@ export default function App() {
                     ? 'Sign in or create a free account in 1 tap with Google'
                     : 'Đăng nhập hoặc tạo tài khoản miễn phí trong 1 chạm bằng Google'
                 }
-                className="inline-flex items-center gap-2 px-3.5 sm:px-4 py-2 text-xs sm:text-sm font-semibold text-white bg-[#10A37F] hover:bg-[#0D8A6B] disabled:opacity-60 rounded-xl transition-colors whitespace-nowrap shrink-0"
+                className="inline-flex items-center gap-2 px-3.5 sm:px-4 py-2 text-xs sm:text-sm font-semibold text-white bg-[#00897B] hover:bg-[#00796B] disabled:opacity-60 rounded-xl transition-colors whitespace-nowrap shrink-0"
               >
                 {signingIn ? (
                   <Loader2 className="w-4 h-4 shrink-0 animate-spin" />
@@ -1017,7 +1048,7 @@ export default function App() {
                     onClick={() => handleLanguageChange(opt.id)}
                     className={`px-2.5 sm:px-3 py-1 text-xs font-semibold rounded-lg transition-colors whitespace-nowrap shrink-0 ${
                       languageMode === opt.id
-                        ? 'bg-[#10A37F] text-white shadow-2xs'
+                        ? 'bg-[#00897B] text-white shadow-2xs'
                         : 'text-slate-600 dark:text-slate-300 hover:text-slate-900 dark:hover:text-white'
                     }`}
                   >
@@ -1086,20 +1117,6 @@ export default function App() {
 
               <button
                 type="button"
-                onClick={() => setDonateOpen(true)}
-                title={
-                  languageMode === 'en'
-                    ? 'Buy the creator a coffee'
-                    : 'Mời Admin ly cà phê tiếp sức'
-                }
-                className="inline-flex items-center gap-1.5 px-2.5 sm:px-3 py-1.5 text-xs font-semibold text-[#92400E] dark:text-amber-200 bg-[#FFFBEB] dark:bg-amber-950/40 border border-[#FDE68A] dark:border-amber-800/80 hover:bg-[#FEF3C7] dark:hover:bg-amber-950/70 rounded-xl transition-colors whitespace-nowrap shrink-0"
-              >
-                <Coffee className="w-3.5 h-3.5 shrink-0" />
-                <span>{languageMode === 'en' ? 'Buy a coffee' : 'Mời cà phê'}</span>
-              </button>
-
-              <button
-                type="button"
                 onClick={() => setDarkMode((v) => !v)}
                 aria-label={darkMode ? 'Switch to light mode' : 'Switch to dark mode'}
                 title={
@@ -1132,7 +1149,7 @@ export default function App() {
             }}
             className={`px-2.5 py-1.5 rounded-full whitespace-nowrap transition-colors ${
               route === 'overview'
-                ? 'bg-[#18181B] dark:bg-white text-white dark:text-slate-950 font-semibold'
+                ? 'bg-[#00897B] text-white font-semibold'
                 : 'hover:bg-slate-50 dark:hover:bg-slate-800'
             }`}
           >
@@ -1143,7 +1160,7 @@ export default function App() {
             onClick={() => openLesson(selectedLessonId)}
             className={`px-2.5 py-1.5 rounded-full whitespace-nowrap transition-colors ${
               route === 'lesson'
-                ? 'bg-[#18181B] dark:bg-white text-white dark:text-slate-950 font-semibold'
+                ? 'bg-[#00897B] text-white font-semibold'
                 : 'hover:bg-slate-50 dark:hover:bg-slate-800'
             }`}
           >
@@ -1152,20 +1169,31 @@ export default function App() {
           <button
             type="button"
             onClick={() => navigateRoute('vocab')}
-            className={`px-2.5 py-1.5 rounded-full whitespace-nowrap transition-colors ${
+            className={`inline-flex items-center gap-1.5 px-2.5 py-1.5 rounded-full whitespace-nowrap transition-colors ${
               route === 'vocab'
-                ? 'bg-[#18181B] dark:bg-white text-white dark:text-slate-950 font-semibold'
+                ? 'bg-[#00897B] text-white font-semibold'
                 : 'hover:bg-slate-50 dark:hover:bg-slate-800'
             }`}
           >
-            {languageMode === 'en' ? 'Notebook' : 'Sổ từ'}
+            <span>{languageMode === 'en' ? 'Notebook' : 'Sổ từ'}</span>
+            {savedWords.length > 0 && (
+              <span
+                className={`inline-flex items-center justify-center min-w-[18px] h-[18px] px-1 rounded-full text-[10px] font-mono font-bold tabular-nums leading-none ${
+                  route === 'vocab'
+                    ? 'bg-white text-[#00796B]'
+                    : 'bg-amber-500 text-white'
+                }`}
+              >
+                {savedWords.length}
+              </span>
+            )}
           </button>
           <button
             type="button"
             onClick={() => openCardsForLesson(selectedLessonId)}
             className={`px-2.5 py-1.5 rounded-full whitespace-nowrap transition-colors ${
               route === 'cards'
-                ? 'bg-[#18181B] dark:bg-white text-white dark:text-slate-950 font-semibold'
+                ? 'bg-[#00897B] text-white font-semibold'
                 : 'hover:bg-slate-50 dark:hover:bg-slate-800'
             }`}
           >
@@ -1180,7 +1208,7 @@ export default function App() {
               }}
               className={`px-2.5 py-1.5 rounded-full whitespace-nowrap transition-colors ${
                 route === 'admin'
-                  ? 'bg-[#18181B] dark:bg-white text-white dark:text-slate-950 font-semibold'
+                  ? 'bg-[#00897B] text-white font-semibold'
                   : 'hover:bg-slate-50 dark:hover:bg-slate-800'
               }`}
             >
@@ -1273,6 +1301,7 @@ export default function App() {
               showIpa={showIpa}
               initialQuickMode={launchQuickMode}
               isCompleted={completedIds.includes(activeLesson.id)}
+              completedIds={completedIds}
               onToggleComplete={toggleComplete}
               onBackToOverview={() => {
                 setRoute('overview');
@@ -1281,6 +1310,7 @@ export default function App() {
               prevLesson={prevLesson}
               nextLesson={nextLesson}
               isLessonUnlocked={isLessonUnlocked}
+              isDayUnlocked={isDayUnlocked}
               onSelectLesson={(id) => openLesson(id)}
               onOpenCards={() => openCardsForLesson(activeLesson.id)}
               onOpenCoaching={() => setCoachingOpen(true)}
@@ -1421,53 +1451,82 @@ export default function App() {
         )}
       </main>
 
-      {/* Quiet Editorial Footer */}
-      <footer className="border-t border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-950 mt-14">
-        <div className="max-w-6xl mx-auto px-4 sm:px-6 py-8 flex flex-col sm:flex-row items-start sm:items-center justify-between gap-4 text-xs text-slate-500 dark:text-slate-400">
-          <div className="space-y-2">
-            <EscapelessLogo size="sm" />
-            <p>
-              {languageMode === 'en'
-                ? 'English from Zero · 20 minutes a day to listen, speak, and build real confidence.'
-                : 'Tiếng Anh từ con số 0 · Mỗi ngày 20 phút nghe, nói và dần tự tin giao tiếp.'}
-            </p>
-          </div>
-
-          <div className="flex flex-wrap items-center gap-5">
-            <button
-              type="button"
-              onClick={() => {
-                setRoute('overview');
-                window.scrollTo({ top: 0, behavior: 'auto' });
-              }}
-              className="hover:text-slate-900 dark:hover:text-white transition-colors"
-            >
-              {languageMode === 'en' ? 'Roadmap' : 'Lộ trình'}
-            </button>
-            <button
-              type="button"
-              onClick={() => openCardsForLesson(selectedLessonId)}
-              className="hover:text-slate-900 dark:hover:text-white transition-colors"
-            >
-              {languageMode === 'en' ? 'Study Cards' : 'Thẻ ôn tập'}
-            </button>
-            <button
-              type="button"
-              onClick={() => setCoachingOpen(true)}
-              className="hover:text-slate-900 dark:hover:text-white transition-colors font-medium text-slate-700 dark:text-slate-200"
-            >
-              {languageMode === 'en' ? '1-on-1 Coaching' : 'Kèm 1-on-1'}
-            </button>
+      {/* Bright Community Support Banner & Clean ESCAPELESS Footer */}
+      <footer className="border-t border-slate-200/90 dark:border-slate-800 bg-white dark:bg-slate-950 mt-14">
+        <div className="max-w-6xl mx-auto px-4 sm:px-6 pt-8 pb-6 space-y-6">
+          {/* Warm Community VietQR Card */}
+          <div className="bg-[#FAFAFB] dark:bg-slate-900 border border-slate-200/90 dark:border-slate-800 rounded-2xl p-5 sm:px-6 flex flex-col sm:flex-row sm:items-center justify-between gap-4">
+            <div className="space-y-1 max-w-2xl">
+              <div className="inline-flex items-center gap-1.5 text-xs font-bold text-[#C93327] dark:text-rose-400">
+                <Heart className="w-3.5 h-3.5 fill-current" />
+                <span>
+                  {languageMode === 'en'
+                    ? '100% Free for Self-Learners'
+                    : 'Miễn phí 100% cho cộng đồng tự học'}
+                </span>
+              </div>
+              <p className="text-sm text-slate-700 dark:text-slate-300 leading-relaxed">
+                {languageMode === 'en'
+                  ? 'Finding the 596-week A0 → C2 roadmap and natural voices helpful? Treat the Admin to a coffee and leave a kind note!'
+                  : 'Thấy lộ trình 596 tuần A0 → C2 và giọng đọc hữu ích? Mời Admin ly cà phê tùy tâm và gieo một câu chúc vui nhé!'}
+              </p>
+            </div>
             <button
               type="button"
               onClick={() => setDonateOpen(true)}
-              className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-full bg-[#FFFBEB] dark:bg-amber-950/40 border border-[#FDE68A] dark:border-amber-800 text-[#92400E] dark:text-amber-200 hover:bg-[#FEF3C7] font-semibold transition-colors"
+              className="inline-flex items-center justify-center gap-2 px-5 py-2.5 text-sm font-semibold text-white bg-[#C93327] hover:bg-[#B22B20] rounded-xl transition-colors whitespace-nowrap shrink-0 shadow-xs"
             >
-              <Coffee className="w-3.5 h-3.5" />
+              <Coffee className="w-4 h-4" />
               <span>
-                {languageMode === 'en' ? 'Buy a coffee' : 'Mời cà phê'}
+                {languageMode === 'en'
+                  ? 'Buy Admin a Coffee · VietQR'
+                  : 'Mời Admin ly cà phê · VietQR'}
               </span>
             </button>
+          </div>
+
+          {/* Crisp Single-Row Footer Bar */}
+          <div className="flex flex-col sm:flex-row items-start sm:items-center justify-between gap-4 pt-1 text-xs text-slate-500 dark:text-slate-400">
+            <div className="flex items-center gap-2.5">
+              <EscapelessLogo size="sm" />
+              <span className="text-sm font-semibold text-slate-700 dark:text-slate-300">
+                English
+              </span>
+            </div>
+
+            <div className="flex flex-wrap items-center gap-x-5 gap-y-2">
+              <span className="text-slate-500 dark:text-slate-400">
+                {languageMode === 'en'
+                  ? '6-stage CEFR A0 → C2 roadmap · Vietnamese, Bilingual & English'
+                  : 'Lộ trình tiếng Anh 6 chặng A0 → C2 · Hỗ trợ Tiếng Việt, Song ngữ & Tiếng Anh'}
+              </span>
+              <div className="flex items-center gap-4 font-medium">
+                <button
+                  type="button"
+                  onClick={() => {
+                    setRoute('overview');
+                    window.scrollTo({ top: 0, behavior: 'auto' });
+                  }}
+                  className="hover:text-[#00897B] dark:hover:text-emerald-400 transition-colors"
+                >
+                  {languageMode === 'en' ? 'Roadmap' : 'Lộ trình'}
+                </button>
+                <button
+                  type="button"
+                  onClick={() => openCardsForLesson(selectedLessonId)}
+                  className="hover:text-[#00897B] dark:hover:text-emerald-400 transition-colors"
+                >
+                  {languageMode === 'en' ? 'Study Cards' : 'Thẻ ôn tập'}
+                </button>
+                <button
+                  type="button"
+                  onClick={() => setCoachingOpen(true)}
+                  className="hover:text-[#00897B] dark:hover:text-emerald-400 transition-colors text-slate-700 dark:text-slate-200"
+                >
+                  {languageMode === 'en' ? '1-on-1 Coaching' : 'Kèm 1-on-1'}
+                </button>
+              </div>
+            </div>
           </div>
         </div>
       </footer>

@@ -67,9 +67,10 @@ function humanizeSpokenEn(text: string): string {
 
 function humanizeDomainEn(domainEn: string): string {
   return domainEn
+    .replace(/CEFR C2 Graduation Mastery Examination\s*[—–-]\s*Full A0 to C2 Completion/gi, 'full-spectrum fluent communication')
     .replace(/\bC1-to-C2\b/gi, 'advanced')
-    .replace(/\bC2\b/gi, 'high-level')
-    .replace(/\bC1\b/gi, 'advanced')
+    .replace(/(?<!CEFR\s)(?<!to\s)\bC2\b/gi, 'high-level')
+    .replace(/(?<!CEFR\s)(?<!to\s)\bC1\b/gi, 'advanced')
     .replace(/\b175-week\b/gi, 'long-term')
     .replace(/\s{2,}/g, ' ')
     .trim();

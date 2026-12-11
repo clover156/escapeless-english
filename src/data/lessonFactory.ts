@@ -13,6 +13,7 @@ import {
 import {
   cleanPatternExampleVi,
   instantiatePatternTemplate,
+  isFormulaOrIncompletePattern,
 } from '../utils/speechText';
 
 type VocabInput =
@@ -105,41 +106,414 @@ export interface CompactWeekSpec {
   days: CompactDaySpec[];
 }
 
-function normalizeVocab(item: VocabInput): VocabItem {
-  if ('word' in item) {
-    return item;
-  }
+function normalizeVocab(item: VocabInput, level: CompactWeekSpec['level']): VocabItem {
+  const base: VocabItem =
+    'word' in item
+      ? item
+      : {
+          word: item.en,
+          ipa: item.ipa,
+          meaningVi: item.vi,
+          exampleEn: item.example,
+          exampleVi: item.exampleVi || '',
+        };
+  const cleanExampleEn = naturalizeSpokenLine(
+    base.exampleEn.replace(/\[([^\]]+)\]/g, '$1').replace(/\s*(?:…|\.\.\.)\s*$/, '.'),
+    level
+  );
   return {
-    word: item.en,
-    ipa: item.ipa,
-    meaningVi: item.vi,
-    exampleEn: item.example,
-    exampleVi: item.exampleVi || '',
+    ...base,
+    exampleEn: cleanExampleEn,
   };
 }
 
-function normalizePattern(item: PatternInput): SentencePattern {
-  if ('template' in item && 'exampleEn' in item) {
-    const hasBrackets = /[\[\]]/.test(item.exampleEn);
-    return hasBrackets
-      ? {
-          ...item,
-          exampleEn: instantiatePatternTemplate(item.exampleEn),
-          exampleVi: cleanPatternExampleVi(item.exampleVi),
-        }
-      : item;
+/**
+ * Curated, 100% natural native EN + VI examples for core beginner/elementary
+ * structural templates (especially Weeks 4–46 where vocab items may omit exampleVi).
+ */
+const CURATED_PATTERN_EXAMPLES: Record<string, { en: string; vi: string }> = {
+  'i need a [item].': {
+    en: 'I need a new notebook and a pen.',
+    vi: 'Mình cần một quyển sổ mới và một cây bút.',
+  },
+  'i want to buy [item].': {
+    en: 'I want to buy a white shirt.',
+    vi: 'Mình muốn mua một chiếc áo sơ mi trắng.',
+  },
+  'how much is this [item]?': {
+    en: 'How much is this jacket?',
+    vi: 'Chiếc áo khoác này giá bao nhiêu ạ?',
+  },
+  'do you have this in [color / size]?': {
+    en: 'Do you have this in medium?',
+    vi: 'Bên bạn có cái này cỡ vừa không?',
+  },
+  'excuse me, where is the [place]?': {
+    en: 'Excuse me, where is the nearest subway station?',
+    vi: 'Xin lỗi, ga tàu điện ngầm gần nhất ở đâu vậy ạ?',
+  },
+  'the [place] is opposite the [landmark].': {
+    en: 'The coffee shop is opposite the post office.',
+    vi: 'Quán cà phê nằm đối diện bưu điện.',
+  },
+  "sure! take the elevator to the [floor], go straight, and it's on your [left/right].": {
+    en: "Sure! Take the elevator to the third floor, go straight, and it's on your left.",
+    vi: 'Được chứ! Đi thang máy lên tầng 3, đi thẳng, rồi nó nằm bên tay trái bạn.',
+  },
+  'yesterday, i [verb-ed].': {
+    en: 'Yesterday, I visited my parents and cooked dinner.',
+    vi: 'Hôm qua mình về thăm bố mẹ và nấu bữa tối.',
+  },
+  'on saturday, i went to [place] and saw [people].': {
+    en: 'On Saturday, I went to a quiet café and caught up with some old friends.',
+    vi: 'Thứ Bảy mình ra một quán cà phê yên tĩnh và gặp vài người bạn cũ.',
+  },
+  'last weekend, i [past action].': {
+    en: 'Last weekend, I went to the park with my friends.',
+    vi: 'Cuối tuần trước mình đi công viên cùng mấy người bạn.',
+  },
+  'did you [base verb]?': {
+    en: 'Did you get some rest this weekend?',
+    vi: 'Cuối tuần vừa rồi bạn có nghỉ ngơi chút nào không?',
+  },
+  'i just [past verb].': {
+    en: 'I just stayed home and caught up on sleep.',
+    vi: 'Mình chỉ ở nhà ngủ bù thôi.',
+  },
+  'can you [action], please?': {
+    en: 'Can you send me the updated file, please?',
+    vi: 'Bạn gửi giúp mình tệp tài liệu mới cập nhật được không?',
+  },
+  'can i [action] today?': {
+    en: 'Can I send you the draft this afternoon?',
+    vi: 'Chiều nay mình gửi bạn bản nháp được không?',
+  },
+  'sure! i will [action] right now.': {
+    en: "Sure! I'll send it over right now.",
+    vi: 'Được chứ! Mình gửi sang ngay bây giờ.',
+  },
+  'today, i need to [work task].': {
+    en: 'Today, I need to finish the weekly report.',
+    vi: 'Hôm nay mình cần làm xong báo cáo tuần.',
+  },
+  'it will be ready by [time / day].': {
+    en: "It'll be ready by 3 p.m. today.",
+    vi: 'Nó sẽ xong trước 3 giờ chiều nay.',
+  },
+  'sure, i will update you by [time].': {
+    en: "Sure, I'll update you by 3 p.m.",
+    vi: 'Vâng, mình sẽ cập nhật lại cho bạn trước 3 giờ chiều.',
+  },
+  'hello, this is [name] speaking. how can i help you?': {
+    en: 'Hello, this is Linh speaking. How can I help you?',
+    vi: 'Alo, Linh đang nghe ạ. Mình có thể giúp gì cho bạn?',
+  },
+  'how about [day / time]? — that works for me!': {
+    en: 'How about Friday at 2 p.m.? — That works for me!',
+    vi: 'Thứ Sáu lúc 2 giờ chiều thì sao? — Giờ đó hợp với mình đấy!',
+  },
+  "sorry, i'm busy at [time]. can we move it to [new time]?": {
+    en: "Sorry, I'm busy at 10 a.m. Can we move it to 2 p.m.?",
+    vi: 'Xin lỗi, 10 giờ sáng mình bận rồi. Mình dời sang 2 giờ chiều được không?',
+  },
+  '[time] works better for me.': {
+    en: 'Thursday afternoon works better for me.',
+    vi: 'Chiều thứ Năm tiện cho mình hơn.',
+  },
+  "let's lock in [day and time]. see you then!": {
+    en: "Let's lock in Friday at 10 a.m. See you then!",
+    vi: 'Chốt 10 giờ sáng thứ Sáu nhé. Hẹn gặp bạn lúc đó!',
+  },
+  "excuse me, the [device] doesn't work.": {
+    en: "Excuse me, the printer doesn't work.",
+    vi: 'Xin lỗi, máy in không hoạt động ạ.',
+  },
+  'tomorrow, i will [base verb].': {
+    en: "Tomorrow, I'll review the proposal with my team.",
+    vi: 'Ngày mai mình sẽ xem lại bản đề xuất cùng cả nhóm.',
+  },
+  'next week, i will fly to [city] for a business trip and come back on [day].': {
+    en: "Next week, I'll fly to Da Nang for a business trip and come back on Friday.",
+    vi: 'Tuần tới mình sẽ bay đi Đà Nẵng công tác và về vào thứ Sáu.',
+  },
+  'every day i [present]. last weekend i [past]. next week i will [future].': {
+    en: "Every day I study English for 20 minutes. Last weekend I visited my family. Next week I'll start a new project.",
+    vi: 'Mỗi ngày mình học tiếng Anh 20 phút. Cuối tuần trước mình về thăm gia đình. Tuần tới mình sẽ bắt đầu một dự án mới.',
+  },
+  'next month, my goal is to [future plan].': {
+    en: 'Next month, my goal is to speak English confidently in team meetings.',
+    vi: 'Tháng tới mục tiêu của mình là nói tiếng Anh tự tin trong các buổi họp nhóm.',
+  },
+  'this is my [family member / friend], [name].': {
+    en: 'This is my older brother, Minh.',
+    vi: 'Đây là anh trai của mình, anh Minh.',
+  },
+  "she likes [a], but she doesn't like [b].": {
+    en: "She likes black coffee, but she doesn't like sweet tea.",
+    vi: 'Cô ấy thích cà phê đen, nhưng không thích trà ngọt.',
+  },
+  "i don't [verb], and he doesn't [verb].": {
+    en: "I don't drink soda, and he doesn't eat fast food.",
+    vi: 'Mình không uống nước ngọt, còn anh ấy thì không ăn đồ ăn nhanh.',
+  },
+  'i [always / usually / sometimes / never] [verb] [at / on / in] [time].': {
+    en: 'I usually wake up at 6:30 in the morning.',
+    vi: 'Mình thường thức dậy lúc 6 giờ 30 sáng.',
+  },
+  'how often do you [verb]? — i [verb] [twice a week / every day].': {
+    en: 'How often do you work out? — I work out twice a week.',
+    vi: 'Bạn có hay tập thể dục không? — Mình tập hai lần một tuần.',
+  },
+  'there is a [singular] [preposition]… · there are [plural] [preposition]…': {
+    en: 'There is a desk next to the window, and there are two chairs beside it.',
+    vi: 'Có một cái bàn cạnh cửa sổ, và có hai chiếc ghế ở bên cạnh.',
+  },
+  "it's right [on / next to / under] the [object].": {
+    en: "It's right next to the coffee machine.",
+    vi: 'Nó nằm ngay cạnh máy pha cà phê ấy.',
+  },
+  'i [usually / rarely] [verb] + [time/place].': {
+    en: 'I usually wake up at 6:30 a.m.',
+    vi: 'Tôi thường thức dậy lúc 6:30 sáng.',
+  },
+  'i am [always / never] [adjective/late] for [work].': {
+    en: "I'm never late for work.",
+    vi: 'Tôi không bao giờ đi làm muộn.',
+  },
+  'i [usually / twice a week] + [verb]...': {
+    en: 'I usually go jogging twice a week after work.',
+    vi: 'Tôi thường đi chạy bộ hai lần một tuần sau giờ làm.',
+  },
+  'he/she has [hair] and wears [glasses]. / he/she is [outgoing and reliable].': {
+    en: "He has short dark hair and wears glasses. He's outgoing and reliable.",
+    vi: 'Anh ấy có mái tóc đen ngắn và đeo kính. Anh ấy rất hòa đồng và đáng tin cậy.',
+  },
+  'thanks for having me! / how do you know [host]?': {
+    en: 'Thanks for having me! How do you know the host?',
+    vi: 'Cảm ơn đã mời mình nhé! Bạn quen chủ nhà thế nào vậy?',
+  },
+  'we have enough [time] / we don’t have enough [cups].': {
+    en: "We have enough time, but we don't have enough cups.",
+    vi: 'Chúng ta có đủ thời gian, nhưng không có đủ cốc.',
+  },
+  'my [color + type] suitcase didn’t arrive. here is my baggage tag.': {
+    en: "My black carry-on suitcase didn't arrive. Here's my baggage tag.",
+    vi: 'Chiếc vali xách tay màu đen của tôi chưa tới. Đây là thẻ hành lý của tôi ạ.',
+  },
+  'i went to […] by […] for […] days.': {
+    en: 'I went to Da Nang by plane for four days.',
+    vi: 'Mình đi Đà Nẵng bằng máy bay trong bốn ngày.',
+  },
+  'my favorite trip was to […]. first, […]. then, […]. it was unforgettable!': {
+    en: 'My favorite trip was to Da Nang. First, we walked along the beach. Then, we tried local street food. It was unforgettable!',
+    vi: 'Chuyến đi mình thích nhất là tới Đà Nẵng. Đầu tiên tụi mình dạo biển, sau đó ăn thử đặc sản địa phương. Thật khó quên!',
+  },
+  'i live in [city]. i enjoy […], because […]. although […], overall i […]. next year, i might […].': {
+    en: "I live in Ho Chi Minh City. I enjoy cooking at home because it helps me unwind. Although weekdays are busy, overall I love my routine. Next year, I might travel to Japan.",
+    vi: 'Mình sống ở TP. Hồ Chí Minh. Mình thích nấu ăn ở nhà vì giúp thư giãn. Dù ngày thường khá bận, nhìn chung mình rất thích nhịp sống này. Năm tới có thể mình sẽ đi Nhật.',
+  },
+};
+
+interface SentenceCandidate {
+  en: string;
+  vi: string;
+  sourceRank: number;
+}
+
+const TOKEN_STOPWORDS = new Set([
+  'the', 'a', 'an', 'to', 'of', 'in', 'on', 'at', 'for', 'and', 'or', 'is', 'are', 'am',
+  'be', 'it', 'this', 'that', 'my', 'your', 'our', 'we', 'i', 'you', 'he', 'she', 'they',
+  'verb', 'noun', 'adj', 'adjective', 'adverb', 'clause', 'subject', 'object', 'time',
+  'place', 'x', 'y', 'z', 's', 'v', 'v2', 'v3', 'ing',
+]);
+
+function extractKeyTokens(text: string): string[] {
+  return text
+    .toLowerCase()
+    .replace(/[^a-z0-9'\s-]/g, ' ')
+    .split(/\s+/)
+    .filter((w) => w.length >= 2 && !TOKEN_STOPWORDS.has(w));
+}
+
+function buildLessonSentencePool(
+  d: CompactDaySpec,
+  vocab: VocabItem[],
+  level: CompactWeekSpec['level']
+): SentenceCandidate[] {
+  const pool: SentenceCandidate[] = [];
+  const seen = new Set<string>();
+
+  const push = (rawEn?: string, rawVi?: string, sourceRank = 1) => {
+    if (!rawEn || !rawVi) return;
+    const en = naturalizeSpokenLine(
+      rawEn.replace(/\[([^\]]+)\]/g, '$1').trim(),
+      level
+    );
+    const vi = cleanPatternExampleVi(rawVi).trim();
+    if (!en || !vi || en.length < 10) return;
+    if (isFormulaOrIncompletePattern('', en, vi)) return;
+    const key = en.toLowerCase();
+    if (seen.has(key)) return;
+    seen.add(key);
+    pool.push({ en, vi, sourceRank });
+  };
+
+  // 1. Bespoke vocab examples with full Vietnamese translations (highest relevance for Day 1–5)
+  for (const v of vocab) {
+    push(v.exampleEn, v.exampleVi, 3);
   }
-  const compact = item as { en: string; vi: string; note?: BilingualText; template?: string };
-  const template = compact.template || compact.en;
-  const hasBrackets = /[\[\]]/.test(compact.en);
+  // 2. Role-play lines (real dialogue turns)
+  if (d.rolePlay?.lines) {
+    for (const line of d.rolePlay.lines) {
+      if ('textEn' in line) {
+        push(line.textEn, line.textVi, 2);
+      } else {
+        push(line.en, line.vi, 2);
+      }
+    }
+  }
+  // 3. Speed-drill model answers & questions
+  if (d.speedDrill) {
+    for (const sd of d.speedDrill) {
+      if ('questionEn' in sd) {
+        push(sd.modelAnswerEn, sd.hintVi, 2);
+        push(sd.questionEn, sd.questionVi, 1);
+      } else {
+        push(sd.sampleAnswerEn, sd.sampleAnswerVi, 2);
+        push(sd.promptEn, sd.promptVi, 1);
+      }
+    }
+  }
+  // 4. Daily voice prompt (always complete, natural, and lesson-matched)
+  push(d.voicePromptEn, d.voicePromptVi, 2);
+
+  return pool;
+}
+
+function pickBestGroundedCandidate(
+  template: string,
+  pool: SentenceCandidate[],
+  used: Set<string>
+): SentenceCandidate | null {
+  if (pool.length === 0) return null;
+  const tplTokens = extractKeyTokens(template);
+  const firstWord = template
+    .replace(/\[[^\]]+\]/g, '')
+    .trim()
+    .split(/\s+/)[0]
+    ?.toLowerCase();
+
+  let best: SentenceCandidate | null = null;
+  let bestScore = -1;
+
+  for (const cand of pool) {
+    if (used.has(cand.en.toLowerCase())) continue;
+    const candLower = cand.en.toLowerCase();
+    const candTokens = new Set(extractKeyTokens(cand.en));
+    let overlap = 0;
+    for (const tok of tplTokens) {
+      if (candTokens.has(tok) || candLower.includes(tok)) {
+        overlap += 2;
+      }
+    }
+    const startsSame = firstWord && firstWord.length >= 2 && candLower.startsWith(firstWord) ? 1.5 : 0;
+    // Prefer concise, crisp single-sentence examples over 4-sentence monologues
+    const lengthBonus = cand.en.length <= 140 ? 1 : 0;
+    const score = overlap + startsSame + lengthBonus + cand.sourceRank * 0.25;
+    if (score > bestScore) {
+      bestScore = score;
+      best = cand;
+    }
+  }
+
+  return best || pool.find((c) => !used.has(c.en.toLowerCase())) || pool[0];
+}
+
+function normalizePatternWithContext(
+  item: PatternInput,
+  level: CompactWeekSpec['level'],
+  pool: SentenceCandidate[],
+  used: Set<string>
+): SentencePattern {
+  const defaultNote: BilingualText = {
+    vi: 'Nghe mẫu, nhại theo đúng nhịp rồi thay thông tin thật của bạn vào nhé.',
+    en: 'Listen, shadow the rhythm, and swap in your own real-life details.',
+  };
+
+  let rawTemplate: string;
+  let rawEn: string;
+  let rawVi: string;
+  let note: BilingualText;
+  let hasExplicitExample = false;
+
+  if ('template' in item && 'exampleEn' in item) {
+    rawTemplate = item.template;
+    rawEn = item.exampleEn;
+    rawVi = item.exampleVi;
+    note = item.note;
+    hasExplicitExample = item.template.trim() !== item.exampleEn.trim();
+  } else {
+    const compact = item as { en: string; vi: string; note?: BilingualText; template?: string };
+    rawTemplate = compact.template || compact.en;
+    rawEn = compact.en;
+    rawVi = compact.vi;
+    note = compact.note || defaultNote;
+    hasExplicitExample = Boolean(compact.template && compact.template.trim() !== compact.en.trim());
+  }
+
+  const candidateEn = naturalizeSpokenLine(
+    /[\[\]]/.test(rawEn) || /\s\+\s/.test(rawEn) ? instantiatePatternTemplate(rawEn) : rawEn,
+    level
+  );
+  const candidateVi = cleanPatternExampleVi(rawVi);
+
+  // If the author provided a genuinely concrete natural example sentence, keep it!
+  const needsGroundedReplacement = hasExplicitExample
+    ? isFormulaOrIncompletePattern('', candidateEn, candidateVi)
+    : isFormulaOrIncompletePattern(rawTemplate, candidateEn, candidateVi);
+
+  if (!needsGroundedReplacement) {
+    used.add(candidateEn.toLowerCase());
+    return {
+      template: rawTemplate,
+      exampleEn: candidateEn,
+      exampleVi: candidateVi,
+      note,
+    };
+  }
+
+  // 1. Check curated exact-match examples first (for A0–A1→A2 core templates)
+  const curatedKey = rawTemplate.trim().toLowerCase();
+  const curated = CURATED_PATTERN_EXAMPLES[curatedKey];
+  if (curated) {
+    const en = naturalizeSpokenLine(curated.en, level);
+    used.add(en.toLowerCase());
+    return {
+      template: rawTemplate,
+      exampleEn: en,
+      exampleVi: curated.vi,
+      note,
+    };
+  }
+
+  // 2. Ground in THIS lesson's own natural, complete EN + VI sentences
+  const grounded = pickBestGroundedCandidate(rawTemplate, pool, used);
+  if (grounded) {
+    used.add(grounded.en.toLowerCase());
+    return {
+      template: rawTemplate,
+      exampleEn: grounded.en,
+      exampleVi: grounded.vi,
+      note,
+    };
+  }
+
+  // 3. Last-resort clean fallback
   return {
-    template,
-    exampleEn: hasBrackets ? instantiatePatternTemplate(compact.en) : compact.en,
-    exampleVi: hasBrackets ? cleanPatternExampleVi(compact.vi) : compact.vi,
-    note: compact.note || {
-      vi: 'Nghe mẫu, nhại theo đúng nhịp rồi thay thông tin thật của bạn vào nhé.',
-      en: 'Listen, shadow the rhythm, and swap in your own real-life details.',
-    },
+    template: rawTemplate,
+    exampleEn: candidateEn,
+    exampleVi: candidateVi,
+    note,
   };
 }
 
@@ -349,13 +723,35 @@ function naturalizeSpokenLine(
     .replace(/\bC1 mastery\b/gi, 'real mastery')
     .replace(/\bC1 fluency\b/gi, 'Real fluency')
     .replace(/\bC1 speakers\b/gi, 'seasoned speakers')
+    .replace(/\bC1 listeners\b/gi, 'sharp listeners')
+    .replace(/\bC1 proficiency\b/gi, 'high-level fluency')
+    .replace(/\bC1 control\b/gi, 'effortless control')
+    .replace(/\bC1 delivery\b/gi, 'confident delivery')
+    .replace(/\bC1 agility\b/gi, 'real agility')
+    .replace(/\bC1 prose\b/gi, 'crisp prose')
+    .replace(/\bC1 writing\b/gi, 'executive writing')
+    .replace(/\bC1 editing\b/gi, 'sharp editing')
+    .replace(/\bC1 listening\b/gi, 'advanced listening')
+    .replace(/\bC1 register\b/gi, 'natural register')
+    .replace(/\bC1 patterns\b/gi, 'natural phrasing')
+    .replace(/\bC1 words\b/gi, 'unfamiliar vocabulary')
+    .replace(/\bC1 communication\b/gi, 'executive communication')
     .replace(/\bC2 fluency\b/gi, 'real fluency')
     .replace(/\bC2 mastery\b/gi, 'real mastery')
     .replace(/\bC2 speakers\b/gi, 'seasoned speakers')
+    .replace(/\bC2 listeners\b/gi, 'sharp listeners')
     .replace(/\bC2 thinkers\b/gi, 'sharp thinkers')
+    .replace(/\bC2 prose\b/gi, 'polished prose')
+    .replace(/\bC2 writing\b/gi, 'masterful writing')
+    .replace(/\bC2 delivery\b/gi, 'commanding delivery')
+    .replace(/\bC2 nuance\b/gi, 'subtle nuance')
     .replace(/\bessential C2 radar\b/gi, 'essential instinct')
     .replace(/\bC2 intellectual command\b/gi, 'sharp critical thinking')
     .replace(/\bC2 precision\b/gi, 'surgical precision')
+    .replace(/\bC2 communication\b/gi, 'high-level communication')
+    .replace(/\bC2 speech\b/gi, 'natural fluent speech')
+    .replace(/\bC2 discourse\b/gi, 'high-level discourse')
+    .replace(/\bB2 fluency\b/gi, 'confident fluency')
     .replace(/\bLet us\b/g, "Let's")
     .replace(/\blet us\b/g, "let's");
 
@@ -637,8 +1033,12 @@ export function buildWeekLessons(spec: CompactWeekSpec): LessonDay[] {
             ? 20
             : 18);
 
-    const normalizedVocab = d.vocab.map(normalizeVocab);
-    const normalizedPatterns = d.patterns.map(normalizePattern);
+    const normalizedVocab = d.vocab.map((v) => normalizeVocab(v, spec.level));
+    const lessonSentencePool = buildLessonSentencePool(d, normalizedVocab, spec.level);
+    const usedPatternExamples = new Set<string>();
+    const normalizedPatterns = d.patterns.map((p) =>
+      normalizePatternWithContext(p, spec.level, lessonSentencePool, usedPatternExamples)
+    );
 
     const rawAudioScript: AudioBlock[] = d.audioLines.map((line, idx) => {
       const isLast = idx === d.audioLines.length - 1;

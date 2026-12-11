@@ -1024,6 +1024,61 @@ Return STRICT JSON with exactly these 5 string keys:
   // Mount Vite middleware in development (initialized asynchronously so port 3000
   // opens immediately for health checks) or serve built dist/ in production.
   if (process.env.NODE_ENV !== 'production') {
+    // Since HMR/WS is intentionally disabled in middlewareMode, serve a clean
+    // WebSocket-free /@vite/client so CSS injection and import.meta.hot work
+    // without triggering browser "WebSocket closed without opened." errors.
+    const NO_WS_VITE_CLIENT = `
+const sheetsMap = new Map();
+export function updateStyle(id, content) {
+  let style = sheetsMap.get(id);
+  if (!style) {
+    style = document.createElement('style');
+    style.setAttribute('type', 'text/css');
+    style.setAttribute('data-vite-dev-id', id);
+    style.textContent = content;
+    document.head.appendChild(style);
+    sheetsMap.set(id, style);
+  } else {
+    style.textContent = content;
+  }
+}
+export function removeStyle(id) {
+  const style = sheetsMap.get(id);
+  if (style) {
+    document.head.removeChild(style);
+    sheetsMap.delete(id);
+  }
+}
+export function injectQuery(url, queryToInject) {
+  if (!url.startsWith('.') && !url.startsWith('/')) return url;
+  const pathname = url.replace(/[?#].*$/, '');
+  const { search, hash } = new URL(url, 'http://vite.dev');
+  return pathname + '?' + queryToInject + (search ? '&' + search.slice(1) : '') + (hash || '');
+}
+export function createHotContext() {
+  return {
+    data: {},
+    accept() {},
+    acceptExports() {},
+    dispose() {},
+    prune() {},
+    invalidate() {},
+    on() {},
+    off() {},
+    send() {},
+  };
+}
+export class ErrorOverlay extends HTMLElement {
+  close() {
+    this.parentNode?.removeChild(this);
+  }
+}
+`.trim();
+
+    app.get('/@vite/client', (_req, res) => {
+      res.type('application/javascript; charset=utf-8').send(NO_WS_VITE_CLIENT);
+    });
+
     let viteMiddleware: express.RequestHandler | null = null;
     const viteReady: Promise<express.RequestHandler> = (async () => {
       const { createServer: createViteServer } = await import('vite');

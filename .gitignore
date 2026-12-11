@@ -1,6 +1,7 @@
 node_modules/
 build/
 dist/
+dev-dist/
 coverage/
 .DS_Store
 *.log
@@ -8,9 +9,4 @@ coverage/
 !.env.example
 .tts-cache/
 .recordings/
-
-.env
-.env.*
-.DS_Store
-node_modules/
-dist/
+public/assets/aistudio/

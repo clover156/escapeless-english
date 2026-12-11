@@ -53,6 +53,8 @@ export const CheckpointExamModal: React.FC<CheckpointExamModalProps> = ({
   const [timeLeft, setTimeLeft] = useState(CHECKPOINT_EXAM_SECONDS);
   const [submitted, setSubmitted] = useState(false);
   const [confirmIncomplete, setConfirmIncomplete] = useState(false);
+  const [audioLoadingId, setAudioLoadingId] = useState<string | null>(null);
+  const [audioPlayingId, setAudioPlayingId] = useState<string | null>(null);
 
   useEffect(() => {
     if (!isOpen) {
@@ -63,6 +65,8 @@ export const CheckpointExamModal: React.FC<CheckpointExamModalProps> = ({
       setTimeLeft(CHECKPOINT_EXAM_SECONDS);
       setSubmitted(false);
       setConfirmIncomplete(false);
+      setAudioLoadingId(null);
+      setAudioPlayingId(null);
     }
   }, [isOpen]);
 
@@ -86,9 +90,11 @@ export const CheckpointExamModal: React.FC<CheckpointExamModalProps> = ({
     ans: Record<string, string>
   ) => {
     stopSpeaking();
+    setAudioLoadingId(null);
+    setAudioPlayingId(null);
     setSubmitted(true);
     setConfirmIncomplete(false);
-    const score = qs.reduce((acc, q) => acc + (ans[q.id] === q.correctAnswer ? 1 : 0), 0);
+    const score = qs.reduce((acc, q) => acc + (ans[q.id] === q.correctOptionId ? 1 : 0), 0);
     const passThreshold = Math.min(CHECKPOINT_PASS_SCORE, Math.ceil(qs.length * 0.8));
     if (score >= passThreshold) {
       onEarnBadge({
@@ -117,7 +123,7 @@ export const CheckpointExamModal: React.FC<CheckpointExamModalProps> = ({
       .map((t) => {
         const subset = questions.filter((q) => q.type === t);
         if (subset.length === 0) return null;
-        const correct = subset.filter((q) => answers[q.id] === q.correctAnswer).length;
+        const correct = subset.filter((q) => answers[q.id] === q.correctOptionId).length;
         return { type: t, correct, total: subset.length };
       })
       .filter((x): x is { type: CheckpointQuestionType; correct: number; total: number } => x !== null);
@@ -127,7 +133,7 @@ export const CheckpointExamModal: React.FC<CheckpointExamModalProps> = ({
     if (!submitted) return [];
     const weeks = new Set<number>();
     for (const q of questions) {
-      if (answers[q.id] !== q.correctAnswer) {
+      if (answers[q.id] !== q.correctOptionId) {
         weeks.add(q.weekNumber);
       }
     }
@@ -159,11 +165,30 @@ export const CheckpointExamModal: React.FC<CheckpointExamModalProps> = ({
     return `${String(m).padStart(2, '0')}:${String(s).padStart(2, '0')}`;
   };
 
-  const score = questions.reduce((acc, q) => acc + (answers[q.id] === q.correctAnswer ? 1 : 0), 0);
+  const score = questions.reduce((acc, q) => acc + (answers[q.id] === q.correctOptionId ? 1 : 0), 0);
   const answeredCount = Object.keys(answers).length;
   const passThreshold = Math.min(CHECKPOINT_PASS_SCORE, Math.ceil(questions.length * 0.8));
   const passed = score >= passThreshold;
   const unansweredCount = Math.max(0, questions.length - answeredCount);
+
+  const handlePlayQuestionAudio = (q: CheckpointQuestion) => {
+    if (!q.audioText) return;
+    setAudioPlayingId(q.id);
+    speakText(q.audioText, {
+      rate: q.audioRate ?? 0.96,
+      speaker: 'A',
+      onLoading: () => setAudioLoadingId(q.id),
+      onStart: () => setAudioLoadingId((prev) => (prev === q.id ? null : prev)),
+      onEnd: () => {
+        setAudioLoadingId((prev) => (prev === q.id ? null : prev));
+        setAudioPlayingId((prev) => (prev === q.id ? null : prev));
+      },
+      onError: () => {
+        setAudioLoadingId((prev) => (prev === q.id ? null : prev));
+        setAudioPlayingId((prev) => (prev === q.id ? null : prev));
+      },
+    });
+  };
 
   const handleRequestSubmit = () => {
     if (!selectedMilestone) return;
@@ -246,18 +271,18 @@ export const CheckpointExamModal: React.FC<CheckpointExamModalProps> = ({
                       key={m.id}
                       type="button"
                       onClick={() => startMilestone(m)}
-                      className={`text-left p-4 rounded-2xl border transition-all hover:border-[#10A37F] dark:hover:border-emerald-500 space-y-2 ${
+                      className={`text-left p-4 rounded-2xl border transition-all hover:border-[#00897B] dark:hover:border-emerald-500 hover:shadow-xs space-y-2 ${
                         earned
-                          ? 'bg-[#ECFDF5]/60 dark:bg-emerald-950/30 border-[#A7F3D0] dark:border-emerald-800'
+                          ? 'bg-[#F0FDFA] dark:bg-emerald-950/30 border-[#99F6E4] dark:border-emerald-800'
                           : 'bg-white dark:bg-slate-900 border-slate-200 dark:border-slate-800'
                       }`}
                     >
                       <div className="flex items-center justify-between gap-2 text-xs">
-                        <span className="font-mono font-bold text-[#0F766E] dark:text-emerald-400">
+                        <span className="font-mono font-bold text-[#00796B] dark:text-emerald-400">
                           {m.code}
                         </span>
                         {earned ? (
-                          <span className="inline-flex items-center gap-1 font-mono tabular-nums font-semibold text-[#047857] dark:text-emerald-300">
+                          <span className="inline-flex items-center gap-1 font-mono tabular-nums font-semibold text-[#00796B] dark:text-emerald-300">
                             <Award className="w-3.5 h-3.5" />
                             {earned.bestScore}/{earned.total}
                           </span>
@@ -282,7 +307,7 @@ export const CheckpointExamModal: React.FC<CheckpointExamModalProps> = ({
             </div>
           ) : loading ? (
             <div className="py-16 flex flex-col items-center justify-center gap-3 text-slate-500 dark:text-slate-400">
-              <Loader2 className="w-6 h-6 animate-spin text-[#10A37F]" />
+              <Loader2 className="w-6 h-6 animate-spin text-[#00897B]" />
               <p className="text-sm">
                 {languageMode === 'en'
                   ? 'Generating a fresh 12-question multi-skill exam…'
@@ -338,7 +363,7 @@ export const CheckpointExamModal: React.FC<CheckpointExamModalProps> = ({
                       <button
                         type="button"
                         onClick={() => setSelectedMilestone(null)}
-                        className="px-3.5 py-2 text-xs font-semibold text-white bg-[#10A37F] hover:bg-[#0D8A6B] rounded-xl transition-colors"
+                        className="px-3.5 py-2 text-xs font-semibold text-white bg-[#00897B] hover:bg-[#00796B] rounded-xl transition-colors"
                       >
                         {languageMode === 'en' ? 'Other Milestones' : 'Chọn mốc khác'}
                       </button>
@@ -383,8 +408,19 @@ export const CheckpointExamModal: React.FC<CheckpointExamModalProps> = ({
               <div className="space-y-4">
                 {questions.map((q, idx) => {
                   const picked = answers[q.id];
-                  const isCorrect = picked === q.correctAnswer;
+                  const isCorrect = picked === q.correctOptionId;
                   const typeLabel = QUESTION_TYPE_LABELS[q.type];
+                  const isLoadingAudio = audioLoadingId === q.id;
+                  const isPlayingAudio = audioPlayingId === q.id;
+                  const typeBadgeClass =
+                    q.type === 'listening'
+                      ? 'bg-sky-50 dark:bg-sky-950/60 text-sky-700 dark:text-sky-300'
+                      : q.type === 'vocab'
+                        ? 'bg-amber-50 dark:bg-amber-950/60 text-amber-700 dark:text-amber-300'
+                        : q.type === 'pattern'
+                          ? 'bg-[#E0F2F1] dark:bg-emerald-950/60 text-[#00796B] dark:text-emerald-300'
+                          : 'bg-violet-50 dark:bg-violet-950/60 text-violet-700 dark:text-violet-300';
+
                   return (
                     <div
                       key={q.id}
@@ -395,11 +431,9 @@ export const CheckpointExamModal: React.FC<CheckpointExamModalProps> = ({
                           <span className="font-mono tabular-nums font-bold text-slate-900 dark:text-white">
                             {languageMode === 'en' ? `Q${idx + 1}` : `Câu ${idx + 1}`}
                           </span>
-                          <span aria-hidden="true">·</span>
-                          <span className="font-semibold text-[#0F766E] dark:text-emerald-400">
+                          <span className={`px-2 py-0.5 rounded-lg font-semibold ${typeBadgeClass}`}>
                             {languageMode === 'en' ? typeLabel.en : typeLabel.vi}
                           </span>
-                          <span aria-hidden="true">·</span>
                           <span className="font-mono tabular-nums">
                             {languageMode === 'en' ? `W${q.weekNumber}` : `Tuần ${q.weekNumber}`}
                           </span>
@@ -407,11 +441,31 @@ export const CheckpointExamModal: React.FC<CheckpointExamModalProps> = ({
                         {q.audioText && (
                           <button
                             type="button"
-                            onClick={() => speakText(q.audioText!, { rate: 0.96, speaker: 'A' })}
-                            className="inline-flex items-center gap-1.5 px-3 py-1.5 text-xs font-semibold text-[#047857] dark:text-emerald-300 bg-[#ECFDF5] dark:bg-emerald-950/60 hover:bg-[#D1FAE5] dark:hover:bg-emerald-900/60 border border-[#A7F3D0] dark:border-emerald-800 rounded-xl transition-colors"
+                            onClick={() => handlePlayQuestionAudio(q)}
+                            className={`inline-flex items-center gap-1.5 px-3.5 py-1.5 text-xs font-semibold rounded-xl border transition-colors ${
+                              isPlayingAudio
+                                ? 'bg-[#00897B] text-white border-[#00897B]'
+                                : 'text-[#00796B] dark:text-emerald-300 bg-[#F0FDFA] dark:bg-emerald-950/60 hover:bg-[#CCFBF1] dark:hover:bg-emerald-900/60 border-[#99F6E4] dark:border-emerald-800'
+                            }`}
                           >
-                            <Volume2 className="w-3.5 h-3.5" />
-                            <span>{languageMode === 'en' ? 'Listen' : 'Nghe audio'}</span>
+                            {isLoadingAudio ? (
+                              <Loader2 className="w-3.5 h-3.5 animate-spin" />
+                            ) : (
+                              <Volume2 className="w-3.5 h-3.5" />
+                            )}
+                            <span>
+                              {isLoadingAudio
+                                ? languageMode === 'en'
+                                  ? 'Loading…'
+                                  : 'Đang mở…'
+                                : isPlayingAudio
+                                  ? languageMode === 'en'
+                                    ? 'Playing…'
+                                    : 'Đang đọc…'
+                                  : languageMode === 'en'
+                                    ? 'Play Audio'
+                                    : 'Nghe audio'}
+                            </span>
                           </button>
                         )}
                       </div>
@@ -422,33 +476,34 @@ export const CheckpointExamModal: React.FC<CheckpointExamModalProps> = ({
 
                       <div className="grid grid-cols-1 sm:grid-cols-2 gap-2">
                         {q.options.map((opt) => {
-                          const isSelected = picked === opt;
+                          const isSelected = picked === opt.id;
+                          const optText = languageMode === 'en' ? opt.en : opt.vi;
                           let cls =
-                            'bg-white dark:bg-slate-900 border-slate-200 dark:border-slate-700 text-slate-800 dark:text-slate-200 hover:border-slate-400 dark:hover:border-slate-500';
+                            'bg-white dark:bg-slate-900 border-slate-200 dark:border-slate-700 text-slate-800 dark:text-slate-200 hover:border-[#00897B]/60 dark:hover:border-slate-500';
                           if (submitted) {
-                            if (opt === q.correctAnswer) {
+                            if (opt.id === q.correctOptionId) {
                               cls =
-                                'bg-[#ECFDF5] dark:bg-emerald-950/60 border-[#047857] dark:border-emerald-500 text-[#065F46] dark:text-emerald-200 font-semibold';
-                            } else if (isSelected && opt !== q.correctAnswer) {
+                                'bg-[#ECFDF5] dark:bg-emerald-950/60 border-[#00897B] dark:border-emerald-500 text-[#00695C] dark:text-emerald-200 font-semibold';
+                            } else if (isSelected && opt.id !== q.correctOptionId) {
                               cls =
                                 'bg-[#FEF2F2] dark:bg-rose-950/60 border-[#DC2626] dark:border-rose-500 text-[#991B1B] dark:text-rose-200 font-semibold';
                             }
                           } else if (isSelected) {
                             cls =
-                              'bg-[#ECFDF5] dark:bg-emerald-950/50 border-[#10A37F] dark:border-emerald-500 text-[#065F46] dark:text-emerald-200 font-semibold';
+                              'bg-[#F0FDFA] dark:bg-emerald-950/50 border-[#00897B] dark:border-emerald-500 text-[#00695C] dark:text-emerald-200 font-semibold';
                           }
                           return (
                             <button
-                              key={opt}
+                              key={opt.id}
                               type="button"
                               disabled={submitted}
                               onClick={() => {
                                 setConfirmIncomplete(false);
-                                setAnswers((prev) => ({ ...prev, [q.id]: opt }));
+                                setAnswers((prev) => ({ ...prev, [q.id]: opt.id }));
                               }}
                               className={`px-3.5 py-2.5 text-xs sm:text-sm rounded-xl border text-left transition-colors leading-snug ${cls}`}
                             >
-                              {opt}
+                              {optText}
                             </button>
                           );
                         })}
@@ -457,7 +512,7 @@ export const CheckpointExamModal: React.FC<CheckpointExamModalProps> = ({
                       {submitted && (
                         <div className="flex items-start gap-2 text-xs pt-1">
                           {isCorrect ? (
-                            <CheckCircle2 className="w-4 h-4 text-[#047857] dark:text-emerald-400 shrink-0 mt-0.5" />
+                            <CheckCircle2 className="w-4 h-4 text-[#00897B] dark:text-emerald-400 shrink-0 mt-0.5" />
                           ) : (
                             <XCircle className="w-4 h-4 text-[#DC2626] dark:text-rose-400 shrink-0 mt-0.5" />
                           )}
@@ -506,7 +561,7 @@ export const CheckpointExamModal: React.FC<CheckpointExamModalProps> = ({
                   type="button"
                   disabled={answeredCount === 0}
                   onClick={handleRequestSubmit}
-                  className="px-5 py-2 text-xs font-semibold text-white bg-[#10A37F] hover:bg-[#0D8A6B] disabled:bg-slate-300 dark:disabled:bg-slate-700 rounded-xl transition-colors whitespace-nowrap"
+                  className="px-5 py-2.5 text-xs font-semibold text-white bg-[#00897B] hover:bg-[#00796B] disabled:bg-slate-300 dark:disabled:bg-slate-700 rounded-xl transition-colors whitespace-nowrap"
                 >
                   {confirmIncomplete && unansweredCount > 0
                     ? languageMode === 'en'

@@ -1,4 +1,4 @@
-import React, { useEffect, useState } from 'react';
+import React, { useEffect, useMemo, useState } from 'react';
 import {
   X,
   Volume2,
@@ -51,6 +51,7 @@ export const PlacementTestModal: React.FC<PlacementTestModalProps> = ({
   const [showReview, setShowReview] = useState(false);
   const [loadingAudio, setLoadingAudio] = useState(false);
   const [playingAudio, setPlayingAudio] = useState(false);
+  const [attemptSeed, setAttemptSeed] = useState(() => Date.now());
 
   useEffect(() => {
     if (!isOpen) {
@@ -60,10 +61,22 @@ export const PlacementTestModal: React.FC<PlacementTestModalProps> = ({
     }
   }, [isOpen]);
 
-  if (!isOpen) return null;
-
   const total = PLACEMENT_QUESTIONS.length;
   const currentQ = PLACEMENT_QUESTIONS[stepIdx];
+
+  const shuffledOptions = useMemo(() => {
+    const opts = [...currentQ.options];
+    let s = (attemptSeed + stepIdx * 9973) % 2147483647 || 1337;
+    for (let i = opts.length - 1; i > 0; i -= 1) {
+      s = (s * 1664525 + 1013904223) % 4294967296;
+      const j = s % (i + 1);
+      [opts[i], opts[j]] = [opts[j], opts[i]];
+    }
+    return opts;
+  }, [currentQ, attemptSeed, stepIdx]);
+
+  if (!isOpen) return null;
+
   const selectedOpt = answers[currentQ.id];
 
   const handlePlayAudio = (text: string, rate = 0.96) => {
@@ -115,6 +128,7 @@ export const PlacementTestModal: React.FC<PlacementTestModalProps> = ({
     setStepIdx(0);
     setSubmittedResult(null);
     setShowReview(false);
+    setAttemptSeed(Date.now());
   };
 
   const handleClose = () => {
@@ -171,7 +185,7 @@ export const PlacementTestModal: React.FC<PlacementTestModalProps> = ({
         {/* Thin progress bar */}
         <div className="w-full h-1.5 bg-slate-100 dark:bg-slate-800 shrink-0">
           <div
-            className="h-full bg-[#10A37F] transition-all duration-300"
+            className="h-full bg-[#00897B] transition-all duration-300"
             style={{ width: `${progressPct}%` }}
           />
         </div>
@@ -180,15 +194,13 @@ export const PlacementTestModal: React.FC<PlacementTestModalProps> = ({
         <div className="overflow-y-auto flex-1">
           {!submittedResult ? (
             <div className="p-6 space-y-5">
-              {/* Quiet unboxed question metadata */}
+              {/* Blinded CEFR skill header (level revealed in final diagnostic report) */}
               <div className="flex flex-wrap items-center justify-between gap-2 text-xs">
                 <div className="flex items-center gap-2 text-slate-500 dark:text-slate-400">
-                  <span className="font-mono font-bold text-[#0F766E] dark:text-emerald-400">
-                    {currentQ.band}
-                  </span>
-                  <span aria-hidden="true">·</span>
-                  <span className="font-medium text-slate-700 dark:text-slate-200">
-                    {languageMode === 'en' ? currentQ.weekTag.en : currentQ.weekTag.vi}
+                  <span className="px-2.5 py-0.5 rounded-lg font-semibold bg-[#E0F2F1] dark:bg-emerald-950/70 text-[#00796B] dark:text-emerald-300">
+                    {languageMode === 'en'
+                      ? SKILL_LABELS[currentQ.skill].en
+                      : SKILL_LABELS[currentQ.skill].vi}
                   </span>
                 </div>
                 <span className="font-mono tabular-nums font-semibold text-slate-700 dark:text-slate-300">
@@ -204,7 +216,7 @@ export const PlacementTestModal: React.FC<PlacementTestModalProps> = ({
                 {currentQ.audioText && (
                   <div className="bg-slate-50 dark:bg-slate-950/70 border border-slate-200 dark:border-slate-800 rounded-xl p-4 flex flex-wrap items-center justify-between gap-3">
                     <div className="flex items-center gap-2 text-xs text-slate-600 dark:text-slate-300">
-                      <Headphones className="w-4 h-4 text-[#10A37F] shrink-0" />
+                      <Headphones className="w-4 h-4 text-[#00897B] shrink-0" />
                       <span>
                         {languageMode === 'en'
                           ? 'Listen at natural speed (you may replay before answering).'
@@ -216,8 +228,8 @@ export const PlacementTestModal: React.FC<PlacementTestModalProps> = ({
                       onClick={() => handlePlayAudio(currentQ.audioText!, currentQ.audioRate ?? 0.96)}
                       className={`inline-flex items-center gap-2 px-4 py-2 text-xs font-semibold rounded-xl transition-colors whitespace-nowrap shrink-0 ${
                         playingAudio
-                          ? 'bg-[#0D8A6B] text-white'
-                          : 'bg-[#10A37F] hover:bg-[#0D8A6B] text-white'
+                          ? 'bg-[#00796B] text-white'
+                          : 'bg-[#00897B] hover:bg-[#00796B] text-white'
                       }`}
                     >
                       {loadingAudio ? (
@@ -243,9 +255,10 @@ export const PlacementTestModal: React.FC<PlacementTestModalProps> = ({
                 )}
 
                 <div className="space-y-2.5">
-                  {currentQ.options.map((opt, idx) => {
+                  {shuffledOptions.map((opt, idx) => {
                     const isPicked = selectedOpt === opt.id;
                     const letter = String.fromCharCode(65 + idx);
+                    const optLabel = languageMode === 'en' ? opt.textEn || opt.text : opt.text;
                     return (
                       <button
                         key={opt.id}
@@ -253,20 +266,20 @@ export const PlacementTestModal: React.FC<PlacementTestModalProps> = ({
                         onClick={() => handleSelectOption(opt.id)}
                         className={`w-full text-left px-4 py-3 rounded-xl border text-sm transition-colors flex items-start gap-3 ${
                           isPicked
-                            ? 'bg-[#ECFDF5] dark:bg-emerald-950/50 border-[#10A37F] dark:border-emerald-500 text-[#065F46] dark:text-emerald-200 font-semibold'
-                            : 'bg-white dark:bg-slate-900 border-slate-200 dark:border-slate-700 text-slate-800 dark:text-slate-200 hover:border-slate-300 dark:hover:border-slate-600 hover:bg-slate-50 dark:hover:bg-slate-800/70'
+                            ? 'bg-[#F0FDFA] dark:bg-emerald-950/50 border-[#00897B] dark:border-emerald-500 text-[#00695C] dark:text-emerald-200 font-semibold'
+                            : 'bg-white dark:bg-slate-900 border-slate-200 dark:border-slate-700 text-slate-800 dark:text-slate-200 hover:border-[#00897B]/50 hover:bg-slate-50 dark:hover:bg-slate-800/70'
                         }`}
                       >
                         <span
                           className={`font-mono text-xs mt-0.5 shrink-0 ${
                             isPicked
-                              ? 'text-[#0D8A6B] dark:text-emerald-400 font-bold'
+                              ? 'text-[#00897B] dark:text-emerald-400 font-bold'
                               : 'text-slate-400 dark:text-slate-500'
                           }`}
                         >
                           {letter}.
                         </span>
-                        <span>{opt.text}</span>
+                        <span>{optLabel}</span>
                       </button>
                     );
                   })}
@@ -306,7 +319,7 @@ export const PlacementTestModal: React.FC<PlacementTestModalProps> = ({
                   type="button"
                   onClick={handleNext}
                   disabled={!selectedOpt}
-                  className="inline-flex items-center gap-2 px-5 py-2.5 text-xs font-semibold text-white bg-[#10A37F] hover:bg-[#0D8A6B] disabled:bg-slate-300 dark:disabled:bg-slate-700 rounded-xl transition-colors whitespace-nowrap"
+                  className="inline-flex items-center gap-2 px-5 py-2.5 text-xs font-semibold text-white bg-[#00897B] hover:bg-[#00796B] disabled:bg-slate-300 dark:disabled:bg-slate-700 rounded-xl transition-colors whitespace-nowrap"
                 >
                   <span>
                     {stepIdx < total - 1
@@ -514,10 +527,12 @@ export const PlacementTestModal: React.FC<PlacementTestModalProps> = ({
                           </div>
                           {!isCorrect && correctOpt && (
                             <p className="text-slate-700 dark:text-slate-200">
-                              <span className="font-semibold text-[#047857] dark:text-emerald-400">
+                              <span className="font-semibold text-[#00796B] dark:text-emerald-400">
                                 {languageMode === 'en' ? 'Answer: ' : 'Đáp án đúng: '}
                               </span>
-                              {correctOpt.text}
+                              {languageMode === 'en'
+                                ? correctOpt.textEn || correctOpt.text
+                                : correctOpt.text}
                             </p>
                           )}
                           <p className="text-slate-500 dark:text-slate-400 leading-relaxed">
@@ -568,7 +583,7 @@ export const PlacementTestModal: React.FC<PlacementTestModalProps> = ({
                       onApplyPlacement(submittedResult, true);
                       handleClose();
                     }}
-                    className="inline-flex items-center gap-2 px-5 py-2.5 text-xs font-semibold text-white bg-[#10A37F] hover:bg-[#0D8A6B] rounded-xl transition-colors whitespace-nowrap"
+                    className="inline-flex items-center gap-2 px-5 py-2.5 text-xs font-semibold text-white bg-[#00897B] hover:bg-[#00796B] rounded-xl transition-colors whitespace-nowrap"
                   >
                     <span>
                       {languageMode === 'en'

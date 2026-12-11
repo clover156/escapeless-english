@@ -9,7 +9,7 @@ export interface PlacementQuestion {
   prompt: { vi: string; en: string };
   audioText?: string;
   audioRate?: number;
-  options: { id: string; text: string }[];
+  options: { id: string; text: string; textEn?: string }[];
   correctOptionId: string;
   explanation: { vi: string; en: string };
 }
@@ -61,16 +61,16 @@ export const PLACEMENT_QUESTIONS: PlacementQuestion[] = [
     weekTag: { vi: 'A0 · Nghe hiểu cơ bản', en: 'A0 · Basic Listening' },
     skill: 'listening',
     prompt: {
-      vi: 'Nghe đoạn giới thiệu ngắn rồi chọn đáp án đúng: Linh đang nhắc tới những thông tin nào?',
-      en: 'Listen to the short introduction: what details does Linh share?',
+      vi: 'Nghe đoạn giới thiệu ngắn rồi chọn đáp án đúng: Linh chia sẻ những thông tin nào?',
+      en: 'Listen to the short introduction: which details does Linh share?',
     },
     audioText: "Hi! I'm Linh. I live in Da Nang and I work at a bank.",
     audioRate: 0.92,
     options: [
-      { id: 'a', text: 'Tên, nơi đang sống và công việc' },
-      { id: 'b', text: 'Tên, tuổi và sở thích cuối tuần' },
-      { id: 'c', text: 'Gia đình, trường học và quê quán' },
-      { id: 'd', text: 'Tên, số điện thoại và giờ đi làm' },
+      { id: 'a', text: 'Tên, nơi đang sống và chỗ làm việc', textEn: 'Her name, city, and workplace' },
+      { id: 'b', text: 'Tên, độ tuổi và sở thích cuối tuần', textEn: 'Her name, age, and weekend hobby' },
+      { id: 'c', text: 'Tên, nơi sinh sống và trường đại học', textEn: 'Her name, hometown, and university' },
+      { id: 'd', text: 'Tên, số điện thoại và giờ đi làm', textEn: 'Her name, phone number, and work hours' },
     ],
     correctOptionId: 'a',
     explanation: {
@@ -84,14 +84,14 @@ export const PLACEMENT_QUESTIONS: PlacementQuestion[] = [
     weekTag: { vi: 'A0 · Mẫu câu nền tảng', en: 'A0 · Core Sentence' },
     skill: 'grammar',
     prompt: {
-      vi: 'Bạn muốn nói “Trong phòng mình có một cái bàn nhỏ và hai cái ghế”. Chọn câu đúng:',
-      en: 'Which sentence correctly says “There is a small desk and two chairs in my room”?',
+      vi: 'Chọn câu đúng ngữ pháp để miêu tả có một cái bàn nhỏ và hai cái ghế trong phòng bạn:',
+      en: 'Choose the grammatically accurate sentence to describe a small desk and two chairs in your room:',
     },
     options: [
       { id: 'a', text: 'In my room have a small desk and two chairs.' },
       { id: 'b', text: 'There are a small desk and two chair in my room.' },
       { id: 'c', text: 'There is a small desk and two chairs in my room.' },
-      { id: 'd', text: 'It has a small desk and two chairs in my room.' },
+      { id: 'd', text: 'My room has got a small desks and two chairs.' },
     ],
     correctOptionId: 'c',
     explanation: {
@@ -107,16 +107,16 @@ export const PLACEMENT_QUESTIONS: PlacementQuestion[] = [
     weekTag: { vi: 'A1 · Nghe giao tiếp hằng ngày', en: 'A1 · Everyday Listening' },
     skill: 'listening',
     prompt: {
-      vi: 'Nghe câu nói ở quán cà phê rồi chọn ý đúng: Người nói gọi đồ uống như thế nào?',
-      en: 'Listen to the café order: what does the speaker ask for?',
+      vi: 'Nghe lời gọi món ở quán cà phê: Người nói đặt đồ uống như thế nào?',
+      en: 'Listen to the café order: what exactly does the speaker ask for?',
     },
     audioText: 'Excuse me, could I get an iced latte with oat milk and less sugar, please?',
     audioRate: 0.94,
     options: [
-      { id: 'a', text: 'Một ly trà sữa nóng thêm nhiều đường' },
-      { id: 'b', text: 'Một ly latte đá với sữa yến mạch và ít đường' },
-      { id: 'c', text: 'Một ly cà phê đen đá không sữa' },
-      { id: 'd', text: 'Một ly sữa nóng và hóa đơn thanh toán' },
+      { id: 'a', text: 'Một ly latte nóng với sữa đậu nành và không đường', textEn: 'A hot latte with soy milk and no sugar' },
+      { id: 'b', text: 'Một ly latte đá với sữa yến mạch và ít đường', textEn: 'An iced latte with oat milk and less sugar' },
+      { id: 'c', text: 'Một ly cà phê đen đá thêm sữa tươi và ít đá', textEn: 'An iced black coffee with fresh milk and less ice' },
+      { id: 'd', text: 'Một ly trà sữa đá với sữa yến mạch và thêm đường', textEn: 'An iced milk tea with oat milk and extra sugar' },
     ],
     correctOptionId: 'b',
     explanation: {
@@ -130,16 +130,16 @@ export const PLACEMENT_QUESTIONS: PlacementQuestion[] = [
     weekTag: { vi: 'A1 · Kể chuyện quá khứ', en: 'A1 · Past Simple' },
     skill: 'grammar',
     prompt: {
-      vi: 'Muốn kể lại “Hôm qua mình ăn tối với bạn rồi về nhà sớm”, câu nào đúng thì quá khứ?',
-      en: 'Which sentence correctly says “Yesterday I had dinner with my friend and went home early”?',
+      vi: 'Chọn câu đúng thì quá khứ để kể lại việc tối qua bạn ăn tối cùng bạn rồi về nhà sớm:',
+      en: 'Choose the natural past-tense sentence to talk about having dinner with a friend and heading home early yesterday:',
     },
     options: [
       { id: 'a', text: 'Yesterday I have dinner with my friend and go home early.' },
-      { id: 'b', text: 'Yesterday I had dinner with my friend and went home early.' },
-      { id: 'c', text: 'Yesterday I was eat dinner with my friend and goed home early.' },
-      { id: 'd', text: 'Yesterday I eating dinner with my friend and went home early.' },
+      { id: 'b', text: 'Yesterday I was eat dinner with my friend and went home early.' },
+      { id: 'c', text: 'Yesterday I eating dinner with my friend and came home early.' },
+      { id: 'd', text: 'Yesterday I had dinner with my friend and went home early.' },
     ],
-    correctOptionId: 'b',
+    correctOptionId: 'd',
     explanation: {
       vi: 'Quá khứ đơn của "have" là "had", của "go" là "went".',
       en: 'Simple past irregular verbs: have → had, go → went.',
@@ -153,19 +153,19 @@ export const PLACEMENT_QUESTIONS: PlacementQuestion[] = [
     weekTag: { vi: 'A2 · Nghe thông tin thực tế', en: 'A2 · Practical Listening' },
     skill: 'listening',
     prompt: {
-      vi: 'Nghe đoạn tin nhắn thoại: Tại sao hai người sẽ gặp nhau ở ga tàu lúc 6 giờ 15?',
-      en: 'Listen to the voice message: why are they meeting at the station at 6:15?',
+      vi: 'Nghe tin nhắn thoại sau: Hai người hẹn gặp lúc 6:15 ở máy bán vé để làm gì?',
+      en: 'Listen to the voice message: why are they meeting by the ticket machine at 6:15?',
     },
     audioText:
       "Hey, the train leaves at six thirty, so let's meet by the ticket machine at six fifteen to grab coffee first.",
     audioRate: 0.96,
     options: [
-      { id: 'a', text: 'Vì chuyến tàu bị trễ sang 6 giờ 30' },
-      { id: 'b', text: 'Vì tàu chạy lúc 6:30 nên gặp sớm để mua cà phê trước' },
-      { id: 'c', text: 'Vì máy bán vé đóng cửa lúc 6 giờ 15' },
-      { id: 'd', text: 'Vì họ cần đổi vé sang chuyến ngày mai' },
+      { id: 'a', text: 'Vì chuyến tàu bị dời sang 6:30 nên họ đổi vé sớm', textEn: 'Because the train was delayed to 6:30 so they can change tickets' },
+      { id: 'b', text: 'Vì máy bán vé đóng cửa lúc 6:15 trước giờ tàu chạy', textEn: 'Because the ticket machine closes at 6:15 before departure' },
+      { id: 'c', text: 'Vì tàu chạy lúc 6:30 nên gặp sớm để mua cà phê trước', textEn: 'Because the train leaves at 6:30 and they want to grab coffee first' },
+      { id: 'd', text: 'Vì họ cần mua vé khứ hồi cho chuyến tàu sáng hôm sau', textEn: 'Because they need to buy round-trip tickets for tomorrow morning' },
     ],
-    correctOptionId: 'b',
+    correctOptionId: 'c',
     explanation: {
       vi: 'Tàu khởi hành lúc 6:30 ("leaves at six thirty") nên hẹn lúc 6:15 để mua cà phê trước ("grab coffee first").',
       en: 'The train leaves at 6:30, so they meet at 6:15 to grab coffee beforehand.',
@@ -177,14 +177,14 @@ export const PLACEMENT_QUESTIONS: PlacementQuestion[] = [
     weekTag: { vi: 'A2 · Kinh nghiệm & So sánh', en: 'A2 · Present Perfect & Comparisons' },
     skill: 'grammar',
     prompt: {
-      vi: 'Chọn câu diễn đạt tự nhiên nhất cho ý: “Mình làm ở đây được 3 năm rồi và công việc này thú vị hơn việc cũ nhiều”.',
-      en: 'Choose the most natural sentence for working somewhere for three years and comparing it with an old job:',
+      vi: 'Chọn câu diễn đạt tự nhiên nhất khi nói bạn đã làm ở đây 3 năm và công việc này thú vị hơn việc cũ nhiều:',
+      en: 'Choose the most natural sentence about working at a place for three years and comparing it with a previous job:',
     },
     options: [
-      { id: 'a', text: 'I work here since three years and this job is more interesting my old one.' },
+      { id: 'a', text: 'I work here since three years, and this job is more interesting than my old one.' },
       { id: 'b', text: "I've worked here for three years, and this job is much more interesting than my old one." },
       { id: 'c', text: 'I am working here for three years, and this job is very interesting than my old one.' },
-      { id: 'd', text: 'I worked here since three years ago, and this job is most interesting.' },
+      { id: 'd', text: "I've worked here since three years, and this job is far more interesting as my old one." },
     ],
     correctOptionId: 'b',
     explanation: {
@@ -201,18 +201,18 @@ export const PLACEMENT_QUESTIONS: PlacementQuestion[] = [
     skill: 'listening',
     prompt: {
       vi: 'Nghe đồng nghiệp cập nhật tiến độ: Điều gì xảy ra với buổi họp đánh giá khách hàng?',
-      en: 'Listen to your colleague: what happened to the client review meeting?',
+      en: 'Listen to your colleague’s update: what happened to the client review meeting?',
     },
     audioText:
       'We had to push the client review to Thursday afternoon because the design team is still finalizing the prototype, though the copy is already approved.',
     audioRate: 0.98,
     options: [
-      { id: 'a', text: 'Bị hủy hoàn toàn vì nội dung chữ chưa được duyệt' },
-      { id: 'b', text: 'Dời sang chiều thứ Năm vì nhóm thiết kế đang hoàn thiện bản mẫu' },
-      { id: 'c', text: 'Chuyển sang sáng thứ Năm theo yêu cầu của khách hàng' },
-      { id: 'd', text: 'Giữ nguyên lịch nhưng bỏ phần trình bày bản mẫu' },
+      { id: 'a', text: 'Họp bị hủy sang tuần sau vì phần nội dung chữ chưa được duyệt', textEn: 'It was canceled until next week because the written copy is unapproved' },
+      { id: 'b', text: 'Họp dời sang sáng thứ Năm theo yêu cầu gấp từ phía khách hàng', textEn: 'It was moved to Thursday morning at the client’s urgent request' },
+      { id: 'c', text: 'Họp giữ nguyên lịch nhưng bỏ phần trình bày bản mẫu thiết kế', textEn: 'It stays on schedule, but the prototype walkthrough was removed' },
+      { id: 'd', text: 'Họp dời sang chiều thứ Năm vì nhóm thiết kế đang hoàn thiện bản mẫu', textEn: 'It was pushed to Thursday afternoon while the design team finishes the prototype' },
     ],
-    correctOptionId: 'b',
+    correctOptionId: 'd',
     explanation: {
       vi: '"Push ... to Thursday afternoon" = dời sang chiều thứ Năm; lý do là "design team is still finalizing the prototype" (còn phần chữ/copy đã duyệt rồi).',
       en: '"Push to Thursday afternoon" means reschedule; the prototype is still being finalized while the copy is approved.',
@@ -224,19 +224,19 @@ export const PLACEMENT_QUESTIONS: PlacementQuestion[] = [
     weekTag: { vi: 'B1 · Giả định & Góp ý lịch sự', en: 'B1 · Second Conditional' },
     skill: 'grammar',
     prompt: {
-      vi: 'Trong buổi họp nhóm, chọn câu góp ý tự nhiên nhất cho ý: “Nếu có thêm một tuần, nhóm sẽ kiểm thử kỹ hơn trước khi ra mắt”.',
-      en: 'Which sentence accurately uses a polite conditional in a team meeting?',
+      vi: 'Trong buổi họp nhóm, chọn câu góp ý giả định chuẩn ngữ pháp nhất:',
+      en: 'Choose the sentence that accurately uses a polite hypothetical conditional in a team meeting:',
     },
     options: [
-      { id: 'a', text: 'If we have one more week, we could tested it better before launch.' },
-      { id: 'b', text: 'If we had one more week, we could test it more thoroughly before launch.' },
-      { id: 'c', text: 'If we would have one more week, we can test it more thorough before launch.' },
-      { id: 'd', text: 'If we had one more week, we will testing it thoroughly before launch.' },
+      { id: 'a', text: 'If we had one more week, we could test it more thoroughly before launch.' },
+      { id: 'b', text: 'If we have one more week, we could tested it more thoroughly before launch.' },
+      { id: 'c', text: 'If we would have one more week, we could test it more thorough before launch.' },
+      { id: 'd', text: 'If we had one more week, we will be testing it more thoroughly before launch.' },
     ],
-    correctOptionId: 'b',
+    correctOptionId: 'a',
     explanation: {
-      vi: 'Câu điều kiện loại 2 diễn đạt giả định lịch sự: "If + quá khứ đơn (had), S + could + V nguyên thể (test)".',
-      en: 'Second conditional: "If + past simple (had), ... could + base verb (test)" with adverb "thoroughly".',
+      vi: 'Câu điều kiện loại 2 diễn đạt giả định lịch sự: "If + quá khứ đơn (had), S + could + V nguyên thể (test)" cùng trạng từ "thoroughly".',
+      en: 'Second conditional: "If + past simple (had), ... could + base verb (test)" paired with the adverb "thoroughly".',
     },
   },
   {
@@ -245,19 +245,19 @@ export const PLACEMENT_QUESTIONS: PlacementQuestion[] = [
     weekTag: { vi: 'B1 · Phản xạ giao tiếp tự nhiên', en: 'B1 · Everyday Phrasal Usage' },
     skill: 'usage',
     prompt: {
-      vi: 'Đồng nghiệp hỏi: “Did you manage to reach the supplier?” — Câu trả lời nào đúng ngữ cảnh rằng bạn gọi nhưng chưa liên lạc được?',
-      en: 'A colleague asks: “Did you manage to reach the supplier?” Which reply naturally means you called but couldn’t connect?',
+      vi: 'Đồng nghiệp hỏi: “Did you manage to reach the supplier?” — Câu nào diễn đạt tự nhiên rằng bạn gọi hai lần nhưng chưa kết nối được?',
+      en: 'A colleague asks: “Did you manage to reach the supplier?” Which reply naturally means you called twice but couldn’t connect?',
     },
     options: [
-      { id: 'a', text: "I tried twice, but I couldn't get through, so I left a message." },
+      { id: 'a', text: "I tried twice, but I couldn't get across, so I left a message." },
       { id: 'b', text: "I tried twice, but I couldn't get over, so I left a message." },
-      { id: 'c', text: "I tried twice, but I couldn't take off, so I left a message." },
-      { id: 'd', text: "I tried twice, but I couldn't put up, so I left a message." },
+      { id: 'c', text: "I tried twice, but I couldn't get through, so I left a message." },
+      { id: 'd', text: "I tried twice, but I couldn't get by, so I left a message." },
     ],
-    correctOptionId: 'a',
+    correctOptionId: 'c',
     explanation: {
-      vi: '"Get through (to someone)" nghĩa là kết nối được qua điện thoại; "get over" là vượt qua nỗi buồn/bệnh.',
-      en: '"Get through" means connect by phone; "get over" means recover from something.',
+      vi: '"Get through (to someone)" = kết nối được qua điện thoại; "get across" = truyền đạt ý; "get over" = vượt qua; "get by" = xoay xở đủ sống.',
+      en: '"Get through" means connect by phone; "get across" means communicate an idea; "get over" means recover; "get by" means manage.',
     },
   },
 
@@ -275,10 +275,10 @@ export const PLACEMENT_QUESTIONS: PlacementQuestion[] = [
       'On paper, the campaign doubled sign-ups, which looks impressive. Still, until we see whether those users stick around past day thirty, I am reluctant to scale the ad spend.',
     audioRate: 1.0,
     options: [
-      { id: 'a', text: 'Rất hài lòng và muốn tăng gấp đôi ngân sách quảng cáo ngay' },
-      { id: 'b', text: 'Ghi nhận lượt đăng ký tăng nhưng muốn chờ xem tỷ lệ giữ chân sau 30 ngày rồi mới tăng chi' },
-      { id: 'c', text: 'Cho rằng số liệu lượt đăng ký bị tính sai nên muốn dừng chiến dịch' },
-      { id: 'd', text: 'Muốn thay đổi toàn bộ nhóm quảng cáo vào cuối tháng' },
+      { id: 'a', text: 'Rất tin tưởng vào kết quả hiện tại và muốn tăng ngân sách quảng cáo ngay', textEn: 'Confident in the current numbers and ready to scale ad spend right away' },
+      { id: 'b', text: 'Ghi nhận lượt đăng ký tăng nhưng muốn chờ xem giữ chân sau 30 ngày mới tăng chi', textEn: 'Acknowledges sign-up growth, yet wants 30-day retention data before scaling spend' },
+      { id: 'c', text: 'Nghi ngờ số liệu đăng ký bị sai lệch nên đề nghị tạm dừng toàn bộ chiến dịch', textEn: 'Suspects sign-up numbers were miscounted and wants to pause the campaign' },
+      { id: 'd', text: 'Hài lòng với tỷ lệ giữ chân sau 30 ngày nhưng muốn cắt giảm nhóm quảng cáo', textEn: 'Satisfied with 30-day retention, but wants to shrink the advertising team' },
     ],
     correctOptionId: 'b',
     explanation: {
@@ -292,19 +292,19 @@ export const PLACEMENT_QUESTIONS: PlacementQuestion[] = [
     weekTag: { vi: 'B2 · Lập luận & Phản biện chuyên nghiệp', en: 'B2 · Professional Counterargument' },
     skill: 'usage',
     prompt: {
-      vi: 'Khi muốn phản biện một đề xuất mà vẫn giữ sắc thái tôn trọng và chuyên nghiệp, câu nào chuẩn B2 nhất?',
-      en: 'Which sentence delivers a diplomatic, well-structured B2 counterargument?',
+      vi: 'Khi cần phản biện một đề xuất một cách khách quan, tôn trọng và đúng chuẩn ngữ pháp B2, câu nào tốt nhất?',
+      en: 'Which sentence delivers a diplomatic, grammatically solid B2 counterargument?',
     },
     options: [
-      { id: 'a', text: 'Your idea is wrong because the budget is not enough for this.' },
-      { id: 'b', text: 'Although the proposal is good, but we cannot do it because too expensive.' },
-      { id: 'c', text: 'While the proposal has clear upside, we need concrete data to substantiate the timeline before committing.' },
-      { id: 'd', text: 'I disagree with you totally, so we must do my plan instead.' },
+      { id: 'a', text: 'Although the proposal has clear upside, but we still need concrete data to back up the timeline.' },
+      { id: 'b', text: 'Despite the proposal has clear upside, we need concrete data to substantiate the timeline first.' },
+      { id: 'c', text: 'Even though the proposal has clear upside, however we cannot commit without concrete timeline data.' },
+      { id: 'd', text: 'While the proposal has clear upside, we need concrete data to substantiate the timeline before committing.' },
     ],
-    correctOptionId: 'c',
+    correctOptionId: 'd',
     explanation: {
-      vi: 'Cấu trúc nhượng bộ "While + ưu điểm, + điều kiện cần dữ liệu" chuẩn B2; tránh lỗi "Although ... but" ở đáp án B.',
-      en: 'Uses balanced concession ("While..., we need...") and avoids the "Although... but" error.',
+      vi: 'Tránh lỗi nối kép "Although... but" (A), "Even though... however" (C), và "Despite + mệnh đề" (B). Cấu trúc "While + mệnh đề, mệnh đề chính" ở D hoàn toàn chuẩn xác.',
+      en: 'Avoid double conjunctions ("Although... but", "Even though... however") and "Despite + clause". Option D uses clean balanced concession.',
     },
   },
   {
@@ -313,19 +313,19 @@ export const PLACEMENT_QUESTIONS: PlacementQuestion[] = [
     weekTag: { vi: 'B2 · Kết hợp từ (Collocation)', en: 'B2 · Collocations' },
     skill: 'usage',
     prompt: {
-      vi: 'Chọn cụm từ tự nhiên nhất điền vào chỗ trống: “The new policy is designed to _______ the gap between rural and urban schools.”',
+      vi: 'Chọn động từ kết hợp tự nhiên nhất: “The new policy is designed to _______ the gap between rural and urban schools.”',
       en: 'Choose the most natural collocation: “The new policy is designed to _______ the gap between rural and urban schools.”',
     },
     options: [
       { id: 'a', text: 'bridge' },
-      { id: 'b', text: 'repair' },
-      { id: 'c', text: 'cure' },
-      { id: 'd', text: 'fold' },
+      { id: 'b', text: 'mend' },
+      { id: 'c', text: 'heal' },
+      { id: 'd', text: 'link' },
     ],
     correctOptionId: 'a',
     explanation: {
-      vi: 'Cụm từ cố định chuẩn bản xứ là "bridge the gap" (thu hẹp / nối liền khoảng cách).',
-      en: '"Bridge the gap" is the natural idiom/collocation for reducing a divide.',
+      vi: 'Cụm từ cố định chuẩn bản xứ là "bridge the gap" (thu hẹp / nối liền khoảng cách giữa hai nhóm).',
+      en: '"Bridge the gap" is the standard idiomatic collocation for narrowing a divide.',
     },
   },
 
@@ -336,17 +336,17 @@ export const PLACEMENT_QUESTIONS: PlacementQuestion[] = [
     weekTag: { vi: 'C1 · Nghe suy luận hàm ý', en: 'C1 · Listening for Implication' },
     skill: 'listening',
     prompt: {
-      vi: 'Nghe đoạn trao đổi sau và suy luận hàm ý: Người nói thực chất đang khuyên đồng nghiệp điều gì?',
+      vi: 'Nghe đoạn trao đổi sau và suy luận hàm ý: Người nói thực chất đang khuyên đồng nghiệp làm gì?',
       en: 'Listen and infer the speaker’s real advice to their colleague:',
     },
     audioText:
       'Had we flagged the compliance bottleneck in Q1, we would not be scrambling now — so before you pitch the expansion tomorrow, make sure Legal has signed off in writing.',
     audioRate: 1.0,
     options: [
-      { id: 'a', text: 'Hủy buổi thuyết trình mở rộng vào ngày mai để làm lại báo cáo Q1' },
-      { id: 'b', text: 'Lấy xác nhận bằng văn bản từ bộ phận Pháp chế trước khi trình bày để tránh lặp lại sự cố' },
-      { id: 'c', text: 'Đổ lỗi cho bộ phận Pháp chế vì đã làm chậm kế hoạch từ đầu năm' },
-      { id: 'd', text: 'Cứ trình bày trước rồi xin phê duyệt pháp lý sau khi hội đồng đồng ý' },
+      { id: 'a', text: 'Hoãn buổi thuyết trình mở rộng ngày mai để kiểm tra lại báo cáo tuân thủ Q1', textEn: 'Postpone tomorrow’s expansion pitch to redo the Q1 compliance report' },
+      { id: 'b', text: 'Lấy xác nhận bằng văn bản từ Pháp chế trước khi trình bày để tránh lặp sự cố', textEn: 'Get written sign-off from Legal before pitching so the same scramble does not repeat' },
+      { id: 'c', text: 'Trình bày phương án mở rộng trước rồi gửi Pháp chế rà soát sau khi chốt', textEn: 'Pitch the expansion first and ask Legal to review it after leadership approves' },
+      { id: 'd', text: 'Yêu cầu bộ phận Pháp chế trực tiếp đứng ra trình bày kế hoạch mở rộng', textEn: 'Ask the Legal team to lead tomorrow’s expansion presentation instead' },
     ],
     correctOptionId: 'b',
     explanation: {
@@ -360,16 +360,16 @@ export const PLACEMENT_QUESTIONS: PlacementQuestion[] = [
     weekTag: { vi: 'C1 · Đảo ngữ & Cấu trúc học thuật', en: 'C1 · Inversion & Cohesion' },
     skill: 'grammar',
     prompt: {
-      vi: 'Chọn câu đúng ngữ pháp nâng cao với đảo ngữ nhấn mạnh:',
-      en: 'Choose the grammatically accurate sentence using negative inversion:',
+      vi: 'Chọn câu đúng ngữ pháp nâng cao với cấu trúc đảo ngữ phủ định đầu câu:',
+      en: 'Choose the grammatically accurate sentence using fronted negative inversion:',
     },
     options: [
-      { id: 'a', text: 'Not only the platform reduced onboarding time, but it also cut support tickets by half.' },
-      { id: 'b', text: 'Not only did the platform reduce onboarding time, but it also cut support tickets in half.' },
-      { id: 'c', text: 'Not only did the platform reduced onboarding time, and it also cut support tickets in half.' },
-      { id: 'd', text: 'Not only has the platform reduce onboarding time, but also cutting support tickets in half.' },
+      { id: 'a', text: 'Not only the platform reduced onboarding time, but it also cut support tickets in half.' },
+      { id: 'b', text: 'Not only did the platform reduced onboarding time, but it also cut support tickets in half.' },
+      { id: 'c', text: 'Not only did the platform reduce onboarding time, but it also cut support tickets in half.' },
+      { id: 'd', text: 'Not only has the platform reduce onboarding time, but it also cut support tickets in half.' },
     ],
-    correctOptionId: 'b',
+    correctOptionId: 'c',
     explanation: {
       vi: 'Sau "Not only" đầu câu phải đảo trợ động từ lên trước chủ ngữ + động từ nguyên mẫu: "Not only did the platform reduce..., but it also...".',
       en: 'Fronted "Not only" requires auxiliary inversion + base verb: "Not only did the platform reduce...".',
@@ -383,16 +383,16 @@ export const PLACEMENT_QUESTIONS: PlacementQuestion[] = [
     weekTag: { vi: 'C2 · Sắc thái ngôn ngữ & Hàm ý tinh tế', en: 'C2 · Subtle Register & Precision' },
     skill: 'usage',
     prompt: {
-      vi: 'Chọn từ chính xác nhất theo sắc thái văn bản điều hành: “Her critique was _______ — incisive enough to expose the flaw, yet measured enough to keep the team aligned.”',
+      vi: 'Chọn từ khớp sắc thái nhất: “Her critique was _______ — incisive enough to expose the flaw, yet measured enough to keep the team aligned.”',
       en: 'Choose the most precise C2 lexical fit: “Her critique was _______ — incisive enough to expose the flaw, yet measured enough to keep the team aligned.”',
     },
     options: [
-      { id: 'a', text: 'scathing' },
-      { id: 'b', text: 'judicious' },
+      { id: 'a', text: 'judicious' },
+      { id: 'b', text: 'scathing' },
       { id: 'c', text: 'flippant' },
       { id: 'd', text: 'capricious' },
     ],
-    correctOptionId: 'b',
+    correctOptionId: 'a',
     explanation: {
       vi: '"Judicious" = sắc sảo nhưng chừng mực, sáng suốt — khớp với "incisive yet measured". "Scathing" quá gay gắt, "flippant" thiếu nghiêm túc, "capricious" thất thường.',
       en: '"Judicious" captures sharp judgment paired with restraint; "scathing" is harsh, "flippant" dismissive, "capricious" erratic.',
@@ -404,16 +404,16 @@ export const PLACEMENT_QUESTIONS: PlacementQuestion[] = [
     weekTag: { vi: 'C2 · Cấu trúc giả định & Điều kiện tinh tế', en: 'C2 · Refined Subjunctive & Syntax' },
     skill: 'grammar',
     prompt: {
-      vi: 'Trong biên bản đề xuất cấp cao, câu nào dùng cấu trúc giả định (mandative subjunctive) và sắc thái chuẩn C2 nhất?',
+      vi: 'Trong biên bản đề xuất cấp cao, câu nào dùng thức giả định (mandative subjunctive) và cấu trúc chuẩn C2 nhất?',
       en: 'Which sentence uses the formal mandative subjunctive and phrasing with C2 accuracy?',
     },
     options: [
       { id: 'a', text: 'The board insisted that the audit is completed prior to any further disbursement of funds.' },
-      { id: 'b', text: 'The board insisted that the audit be completed prior to any further disbursement of funds.' },
-      { id: 'c', text: 'The board insisted that the audit will be completed before any more funds disbursed.' },
-      { id: 'd', text: 'The board insisted the audit being completed prior to any further disbursement of funds.' },
+      { id: 'b', text: 'The board insisted that the audit would be completed prior to any further disbursement.' },
+      { id: 'c', text: 'The board insisted the audit being completed prior to any further disbursement of funds.' },
+      { id: 'd', text: 'The board insisted that the audit be completed prior to any further disbursement of funds.' },
     ],
-    correctOptionId: 'b',
+    correctOptionId: 'd',
     explanation: {
       vi: 'Thức giả định trang trọng sau "insisted that": chủ ngữ + động từ nguyên mẫu không "to" ("that the audit be completed").',
       en: 'Formal mandative subjunctive after "insisted that" uses bare infinitive "be completed".',
